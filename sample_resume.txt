@@ -1,0 +1,60 @@
+﻿JOHN DEVELOPER
+Seattle, WA | john.dev@email.com | github.com/johndev | linkedin.com/in/johndev
+Phone: +1 (206) 555-0123
+
+PROFESSIONAL SUMMARY
+Experienced Full-Stack Software Engineer with 5+ years building scalable web applications. 
+Proficient in Python, JavaScript, and cloud technologies. Strong problem-solving skills and 
+passion for clean code and DevOps practices.
+
+TECHNICAL SKILLS
+Languages: Python, JavaScript/Node.js, Java, SQL, HTML/CSS
+Frameworks & Libraries: React, FastAPI, Express.js, Django, SQLAlchemy
+Databases: PostgreSQL, MongoDB, SQLite, Redis
+Cloud & DevOps: AWS (EC2, S3, Lambda), Docker, Kubernetes, CI/CD (GitHub Actions)
+Tools & Platforms: Git, Linux, Jira, Docker, VS Code, Postman
+Soft Skills: Agile/Scrum, Team Leadership, Technical Documentation, Problem Solving
+
+PROFESSIONAL EXPERIENCE
+
+Senior Software Engineer | TechCorp Inc. | 2021 - Present
+• Led development of microservices architecture using Python FastAPI, reducing API response time by 40%
+• Designed and implemented CI/CD pipelines using GitHub Actions, improving deployment frequency from monthly to weekly
+• Mentored 3 junior developers, conducting code reviews and technical training sessions
+• Optimized database queries and implemented Redis caching, improving application performance by 60%
+• Architected Docker containerization strategy, reducing deployment time from 2 hours to 15 minutes
+
+Software Engineer | WebSolutions LLC | 2018 - 2021
+• Built full-stack web applications using React and Node.js for 15+ enterprise clients
+• Implemented RESTful APIs with Express.js and PostgreSQL, serving 10,000+ daily users
+• Developed automated testing framework using Jest and Mocha, achieving 85% code coverage
+• Collaborated with UX/UI teams to translate designs into responsive web interfaces
+• Participated in Agile ceremonies and contributed to sprint planning and retrospectives
+
+Junior Developer | StartupXYZ | 2017 - 2018
+• Developed JavaScript front-end components using React with Redux state management
+• Created Python scripts for data processing and automation, saving 20 hours/week of manual work
+• Fixed critical bugs in production environment, maintaining 99.9% uptime
+• Participated in code reviews and contributed to improvement of development practices
+
+EDUCATION
+Bachelor of Science in Computer Science
+University of Washington, Seattle, WA | Graduated: 2017
+GPA: 3.8/4.0 | Relevant Coursework: Data Structures, Algorithms, Database Systems, Web Development
+
+CERTIFICATIONS & ACHIEVEMENTS
+• AWS Certified Solutions Architect - Associate (2023)
+• Docker Certified Associate (2022)
+• Best Team Player Award - TechCorp Inc. (2022)
+• Published technical blog with 50K+ monthly readers on web development best practices
+
+PROJECTS & OPEN SOURCE
+• E-Commerce Platform (GitHub): Full-stack React + Python FastAPI application with payment processing
+• Python CLI Tool: Command-line utility with 500+ GitHub stars for data processing automation
+• Technical Blog: Medium publication with articles on software architecture and DevOps practices
+
+LANGUAGES
+English (Native), Spanish (Conversational)
+
+INTERESTS
+Cloud Architecture, Open Source Contribution, Mentoring Junior Developers, Tech Writing

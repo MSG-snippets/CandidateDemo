@@ -1,0 +1,50 @@
+# Claude Code
+.claude/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+build/
+.DS_Store
+
+# Environment files
+.env
+!.env.example
+
+# Docker volumes / model cache
+model_cache/
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs and process files
+*.log
+npm-debug.log*
+*.pid
+devlogs/
+
+# Temp / output dirs
+tmp/
+output/
+tmp_apply.json
+
+# OS
+Thumbs.db
+.DS_Store
+
+# venv backup copies
+.venv-py314-backup/
