@@ -62,6 +62,7 @@ export default function InterviewPage() {
 
   const [avatarLoaded, setAvatarLoaded] = useState(false)
   const [ttsPending, setTtsPending] = useState(false)
+  const [interviewReady, setInterviewReady] = useState(false)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -110,7 +111,8 @@ export default function InterviewPage() {
 
     return () => {
       cancelAnimationFrame(animFrameId)
-      audioSourceRef.current?.stop()
+      cancelAnimationFrame(rafAvatarRef.current)
+      try { audioSourceRef.current?.stop() } catch { /* already ended */ }
       audioCtxRef.current?.close()
       renderer.dispose()
     }
@@ -128,17 +130,15 @@ export default function InterviewPage() {
     }
     setTtsPending(false)
 
-    // Create AudioContext on first user-gesture-triggered call (KTD4)
-    if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
-      audioCtxRef.current = new AudioContext()
-    }
+    // AudioContext was created synchronously in handleStart (KTD4 / F4)
     const ctx = audioCtxRef.current
+    if (!ctx) return
     if (ctx.state === 'suspended') await ctx.resume()
 
     const arrayBuffer = await blob.arrayBuffer()
     const decoded = await ctx.decodeAudioData(arrayBuffer)
 
-    audioSourceRef.current?.stop()
+    try { audioSourceRef.current?.stop() } catch { /* already ended */ }
 
     const source = ctx.createBufferSource()
     source.buffer = decoded
@@ -153,6 +153,8 @@ export default function InterviewPage() {
 
     const dataArray = new Uint8Array(analyser.frequencyBinCount)
 
+    // Use a closure-local id so a later speak() call doesn't cancel this loop (F1)
+    let mouthRafId = null
     const animateMouth = () => {
       const mesh = morphMeshRef.current
       const idx = mouthIndexRef.current
@@ -161,11 +163,12 @@ export default function InterviewPage() {
         const mean = dataArray.reduce((s, v) => s + v, 0) / dataArray.length
         mesh.morphTargetInfluences[idx] = mean / 255
       }
-      rafAvatarRef.current = requestAnimationFrame(animateMouth)
+      mouthRafId = requestAnimationFrame(animateMouth)
+      rafAvatarRef.current = mouthRafId
     }
 
     source.onended = () => {
-      cancelAnimationFrame(rafAvatarRef.current)
+      cancelAnimationFrame(mouthRafId)
       const mesh = morphMeshRef.current
       const idx = mouthIndexRef.current
       if (mesh && idx >= 0) mesh.morphTargetInfluences[idx] = 0
@@ -176,6 +179,7 @@ export default function InterviewPage() {
   }
 
   useEffect(() => {
+    if (!interviewReady) return
     if (interviewStartedRef.current) return
     interviewStartedRef.current = true
 
@@ -187,8 +191,8 @@ export default function InterviewPage() {
         setHistory([{ role: 'ai', text: data.question.text, skill: data.question.skill, category: data.question.category, qNum: data.question.number, total: data.question.total, sourceTitle: data.question.source_title, sourceUrl: data.question.source_url, sourceAuthor: data.question.source_author, sourceLicense: data.question.source_license }])
         const name = candidateName !== 'Candidate' ? `, ${candidateName}` : ''
         const welcome = `Welcome${name} to your AI technical interview. I'll ask you ${data.question.total} questions. Type your answers and press send. Let's begin.`
-        speak(welcome)
-        setTimeout(() => speak(data.question.text), 4000)
+        await speak(welcome)
+        await speak(data.question.text)
       } catch {
         setError('Could not connect to interview service. You can skip to the coding test.')
       } finally {
@@ -196,13 +200,12 @@ export default function InterviewPage() {
       }
     }
     init()
-    return () => { /* audio cleanup is in the Three.js useEffect */ }
-  }, [])
+  }, [interviewReady])
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [history])
 
   const handleFinishEarly = async () => {
-    audioSourceRef.current?.stop()
+    try { audioSourceRef.current?.stop() } catch { /* already ended */ }
     const behaviorScore = cameraRef.current?.getScore() ?? null
     if (behaviorScore !== null) localStorage.setItem('plt_behavior_interview', String(behaviorScore))
     if (sessionId) {
@@ -254,6 +257,33 @@ export default function InterviewPage() {
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); handleSubmit() }
   }
+
+  // F4: create AudioContext synchronously inside this click handler so the browser
+  // treats subsequent resume() calls as being inside a user-gesture chain.
+  const handleStart = () => {
+    if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
+      audioCtxRef.current = new AudioContext()
+    }
+    setInterviewReady(true)
+  }
+
+  if (!interviewReady) return (
+    <div className="min-h-screen flex flex-col">
+      <PipelineBar currentStep={3} />
+      <div className="flex-1 flex flex-col items-center justify-center gap-6">
+        <div className="w-16 h-16 rounded-2xl bg-indigo-100 dark:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/30 flex items-center justify-center">
+          <Brain className="w-8 h-8 text-indigo-600 dark:text-indigo-400" />
+        </div>
+        <div className="text-center space-y-1">
+          <p className="text-slate-800 dark:text-slate-200 font-semibold">Ready to begin?</p>
+          <p className="text-slate-500 dark:text-slate-400 text-sm">Your AI interviewer will ask you questions and read them aloud.</p>
+        </div>
+        <button onClick={handleStart} className="flex items-center gap-2 bg-indigo-500 hover:bg-indigo-400 text-white font-semibold px-8 py-3 rounded-xl transition shadow-lg shadow-indigo-500/20 cursor-pointer">
+          Start Interview <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  )
 
   if (loading) return (
     <div className="min-h-screen flex flex-col">
