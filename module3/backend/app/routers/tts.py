@@ -38,9 +38,15 @@ async def synthesise_speech(req: TTSRequest):
         lambda: list(_get_kokoro_pipeline().create(text, voice="af_heart", speed=1.0, lang="en-us")),
     )
     try:
-        samples = np.concatenate([item[-1] for item in result])
+        # kokoro-onnx >=0.6 yields (ndarray, …) then a trailing int sample-rate;
+        # older versions yielded tuples where the last element is the audio array.
+        arrays = [item for item in result if isinstance(item, np.ndarray)]
+        if not arrays:
+            arrays = [item[-1] for item in result if hasattr(item, '__getitem__')]
+        samplerate = next((item for item in result if isinstance(item, int)), 24000)
+        samples = np.concatenate(arrays)
     except (ValueError, TypeError, IndexError) as exc:
         raise HTTPException(status_code=500, detail=f"kokoro-onnx output shape unexpected: {exc}") from exc
     buf = BytesIO()
-    soundfile.write(buf, samples, samplerate=24000, format="WAV")
+    soundfile.write(buf, samples, samplerate=samplerate, format="WAV")
     return Response(content=buf.getvalue(), media_type="audio/wav")
