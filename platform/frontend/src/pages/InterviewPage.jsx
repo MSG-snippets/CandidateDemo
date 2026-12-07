@@ -54,6 +54,7 @@ export default function InterviewPage() {
   const rendererRef  = useRef(null)
   const morphMeshRef = useRef(null)
   const mouthIndexRef = useRef(-1)
+  const mouthMeshRef = useRef(null)   // procedural avatar mouth
   const analyserRef  = useRef(null)
   const audioSourceRef = useRef(null)
   const audioCtxRef  = useRef(null)
@@ -71,8 +72,14 @@ export default function InterviewPage() {
     let renderer = null
 
     const initThree = async () => {
-      const THREE = await import('three')
-      const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader')
+      // Kick off the 4.5 MB GLB fetch immediately — runs in parallel with JS imports
+      const glbPromise = fetch('/models/avatar.glb').then(r => r.arrayBuffer())
+
+      // Load Three.js and GLTFLoader in parallel (not sequentially)
+      const [THREE, { GLTFLoader }] = await Promise.all([
+        import('three'),
+        import('three/examples/jsm/loaders/GLTFLoader'),
+      ])
 
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
       renderer.setPixelRatio(window.devicePixelRatio)
@@ -80,13 +87,18 @@ export default function InterviewPage() {
       rendererRef.current = renderer
 
       const scene = new THREE.Scene()
-      const camera = new THREE.PerspectiveCamera(35, canvas.clientWidth / canvas.clientHeight, 0.1, 10)
-      camera.position.set(0, 0.1, 1.4)
+      const camera = new THREE.PerspectiveCamera(28, canvas.clientWidth / canvas.clientHeight, 0.1, 10)
+      // RPM full-body avatar: head is at ~Y=1.65; frame a portrait close-up
+      camera.position.set(0, 1.65, 0.65)
+      camera.lookAt(0, 1.62, 0)
 
-      scene.add(new THREE.AmbientLight(0xffffff, 0.8))
-      const dirLight = new THREE.DirectionalLight(0xffffff, 1.2)
-      dirLight.position.set(0.5, 1, 1)
+      scene.add(new THREE.AmbientLight(0xffffff, 0.9))
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.4)
+      dirLight.position.set(0.5, 2, 1.5)
       scene.add(dirLight)
+      const fillLight = new THREE.DirectionalLight(0xffffff, 0.4)
+      fillLight.position.set(-1, 1, 0)
+      scene.add(fillLight)
 
       const renderLoop = () => {
         animFrameId = requestAnimationFrame(renderLoop)
@@ -94,9 +106,9 @@ export default function InterviewPage() {
       }
 
       const loader = new GLTFLoader()
-      loader.load(
-      '/models/avatar.glb',
-      (gltf) => {
+      try {
+        const buffer = await glbPromise
+        const gltf = await loader.parseAsync(buffer, '')
         scene.add(gltf.scene)
         gltf.scene.traverse((node) => {
           if (node.isSkinnedMesh && node.morphTargetDictionary?.viseme_O !== undefined) {
@@ -106,13 +118,32 @@ export default function InterviewPage() {
         })
         setAvatarLoaded(true)
         renderLoop()
-      },
-        undefined,
-        () => {
-          // GLB load failed — start render loop anyway so canvas is live
-          renderLoop()
-        },
-      )
+      } catch {
+        // GLB fetch/parse failed — build a procedural face so the avatar slot is live
+        const skinMat  = new THREE.MeshStandardMaterial({ color: 0xf0c090 })
+        const darkMat  = new THREE.MeshStandardMaterial({ color: 0x222222 })
+        const mouthMat = new THREE.MeshStandardMaterial({ color: 0xdd4455 })
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 32, 24), skinMat)
+        head.position.set(0, 0.05, 0)
+        scene.add(head)
+
+        const eyeGeo = new THREE.SphereGeometry(0.018, 16, 16)
+        const lEye = new THREE.Mesh(eyeGeo, darkMat)
+        lEye.position.set(-0.05, 0.065, 0.122)
+        const rEye = new THREE.Mesh(eyeGeo, darkMat)
+        rEye.position.set(0.05, 0.065, 0.122)
+        scene.add(lEye, rEye)
+
+        const mouthMesh = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 8), mouthMat)
+        mouthMesh.scale.set(2.8, 0.4, 1)
+        mouthMesh.position.set(0, 0.01, 0.128)
+        scene.add(mouthMesh)
+        mouthMeshRef.current = mouthMesh
+
+        setAvatarLoaded(true)
+        renderLoop()
+      }
     }
 
     initThree()
@@ -164,12 +195,16 @@ export default function InterviewPage() {
     // Use a closure-local id so a later speak() call doesn't cancel this loop (F1)
     let mouthRafId = null
     const animateMouth = () => {
+      analyser.getByteFrequencyData(dataArray)
+      const mean = dataArray.reduce((s, v) => s + v, 0) / dataArray.length
       const mesh = morphMeshRef.current
       const idx = mouthIndexRef.current
+      const procMouth = mouthMeshRef.current
       if (mesh && idx >= 0) {
-        analyser.getByteFrequencyData(dataArray)
-        const mean = dataArray.reduce((s, v) => s + v, 0) / dataArray.length
         mesh.morphTargetInfluences[idx] = mean / 255
+      } else if (procMouth) {
+        // scale.y: 0.4 (closed) → up to 2.0 (open)
+        procMouth.scale.y = 0.4 + (mean / 255) * 1.6
       }
       mouthRafId = requestAnimationFrame(animateMouth)
       rafAvatarRef.current = mouthRafId
@@ -179,7 +214,9 @@ export default function InterviewPage() {
       cancelAnimationFrame(mouthRafId)
       const mesh = morphMeshRef.current
       const idx = mouthIndexRef.current
+      const procMouth = mouthMeshRef.current
       if (mesh && idx >= 0) mesh.morphTargetInfluences[idx] = 0
+      if (procMouth) procMouth.scale.y = 0.4
     }
 
     source.start()
