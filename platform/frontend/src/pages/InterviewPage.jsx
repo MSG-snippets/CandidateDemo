@@ -61,6 +61,7 @@ export default function InterviewPage() {
   const rafAvatarRef = useRef(null)
 
   const [avatarLoaded, setAvatarLoaded] = useState(false)
+  const [ttsPending, setTtsPending] = useState(false)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -116,13 +117,16 @@ export default function InterviewPage() {
   }, [])
 
   const speak = async (text) => {
+    setTtsPending(true)
     let blob
     try {
       blob = await synthesiseSpeech(text)
     } catch (err) {
       console.error('TTS failed:', err)
+      setTtsPending(false)
       return
     }
+    setTtsPending(false)
 
     // Create AudioContext on first user-gesture-triggered call (KTD4)
     if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
@@ -367,6 +371,9 @@ export default function InterviewPage() {
               <div className="absolute inset-0 flex items-center justify-center">
                 <Loader2 className="w-6 h-6 text-indigo-400 animate-spin" />
               </div>
+            )}
+            {avatarLoaded && ttsPending && (
+              <div className="absolute bottom-2 right-2 w-3 h-3 rounded-full bg-indigo-400 animate-pulse" />
             )}
           </div>
           <BehaviorCamera ref={cameraRef} compact />
