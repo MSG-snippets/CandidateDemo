@@ -1,10 +1,11 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.database import init_db
 from app.routers.interview import router as interview_router
-from app.routers.tts import router as tts_router
+from app.routers.tts import router as tts_router, _get_kokoro_pipeline
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)-8s | %(name)s — %(message)s")
 logger = logging.getLogger(__name__)
@@ -14,7 +15,11 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     logger.info("Module 3 — creating tables…")
     await init_db()
-    logger.info("Module 3 ready.")
+    # Warm the Kokoro TTS model in the background so the first /tts request
+    # doesn't block for 30 s on a cold ONNX load.
+    loop = asyncio.get_running_loop()
+    loop.run_in_executor(None, _get_kokoro_pipeline)
+    logger.info("Module 3 ready (TTS warm-up started in background).")
     yield
 
 

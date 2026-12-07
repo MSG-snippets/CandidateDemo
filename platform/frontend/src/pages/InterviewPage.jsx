@@ -7,8 +7,7 @@ import { startInterview, submitInterviewAnswer, finishInterviewEarly, synthesise
 import {
   Bot, User, ChevronRight, Loader2, CheckCircle2, AlertCircle, Send, Brain,
 } from 'lucide-react'
-import * as THREE from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader'
+// Three.js is loaded lazily inside the useEffect to keep it out of the initial bundle
 
 const INTERVIEW_DURATION = 30 * 60
 
@@ -68,28 +67,34 @@ export default function InterviewPage() {
     const canvas = canvasRef.current
     if (!canvas) return
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
-    renderer.setPixelRatio(window.devicePixelRatio)
-    renderer.setSize(canvas.clientWidth, canvas.clientHeight)
-    rendererRef.current = renderer
-
-    const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(35, canvas.clientWidth / canvas.clientHeight, 0.1, 10)
-    camera.position.set(0, 0.1, 1.4)
-
-    scene.add(new THREE.AmbientLight(0xffffff, 0.8))
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.2)
-    dirLight.position.set(0.5, 1, 1)
-    scene.add(dirLight)
-
     let animFrameId = null
-    const renderLoop = () => {
-      animFrameId = requestAnimationFrame(renderLoop)
-      renderer.render(scene, camera)
-    }
+    let renderer = null
 
-    const loader = new GLTFLoader()
-    loader.load(
+    const initThree = async () => {
+      const THREE = await import('three')
+      const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader')
+
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
+      renderer.setPixelRatio(window.devicePixelRatio)
+      renderer.setSize(canvas.clientWidth, canvas.clientHeight)
+      rendererRef.current = renderer
+
+      const scene = new THREE.Scene()
+      const camera = new THREE.PerspectiveCamera(35, canvas.clientWidth / canvas.clientHeight, 0.1, 10)
+      camera.position.set(0, 0.1, 1.4)
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.8))
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.2)
+      dirLight.position.set(0.5, 1, 1)
+      scene.add(dirLight)
+
+      const renderLoop = () => {
+        animFrameId = requestAnimationFrame(renderLoop)
+        renderer.render(scene, camera)
+      }
+
+      const loader = new GLTFLoader()
+      loader.load(
       '/models/avatar.glb',
       (gltf) => {
         scene.add(gltf.scene)
@@ -102,19 +107,22 @@ export default function InterviewPage() {
         setAvatarLoaded(true)
         renderLoop()
       },
-      undefined,
-      () => {
-        // GLB load failed — start render loop anyway so canvas is live
-        renderLoop()
-      },
-    )
+        undefined,
+        () => {
+          // GLB load failed — start render loop anyway so canvas is live
+          renderLoop()
+        },
+      )
+    }
+
+    initThree()
 
     return () => {
       cancelAnimationFrame(animFrameId)
       cancelAnimationFrame(rafAvatarRef.current)
       try { audioSourceRef.current?.stop() } catch { /* already ended */ }
       audioCtxRef.current?.close()
-      renderer.dispose()
+      renderer?.dispose()
     }
   }, [])
 

@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle } from 'react'
-import * as faceapi from '@vladmandic/face-api'
 
 const MODEL_URL = '/models'
+// Module-level cache: models load once per page session, survive re-mounts
+let faceapiModule = null
+let modelsLoaded = false
+
+async function getFaceApi() {
+  if (!faceapiModule) faceapiModule = await import('@vladmandic/face-api')
+  return faceapiModule
+}
 
 // Map faceapi expressions → 4 behavioral states
 const classify = (expressions) => {
@@ -66,6 +73,7 @@ const BehaviorCamera = forwardRef(function BehaviorCamera({ compact = false }, r
   const analyze = useCallback(async () => {
     if (!videoRef.current || !ready) return
     try {
+      const faceapi = await getFaceApi()
       const detection = await faceapi
         .detectSingleFace(videoRef.current, new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.4 }))
         .withFaceExpressions()
@@ -84,8 +92,12 @@ const BehaviorCamera = forwardRef(function BehaviorCamera({ compact = false }, r
 
     const init = async () => {
       try {
-        await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL)
-        await faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL)
+        const faceapi = await getFaceApi()
+        if (!modelsLoaded) {
+          await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL)
+          await faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL)
+          modelsLoaded = true
+        }
         if (cancelled) return
 
         const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' } })
