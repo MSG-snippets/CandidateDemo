@@ -135,6 +135,19 @@ export const synthesiseSpeech = async (text) => {
   return r.blob()
 }
 
+export const synthesiseSpeechWithCues = async (text) => {
+  const r = await fetch(`${M3}/tts-with-cues`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+  })
+  if (!r.ok) return Promise.reject(await readError(r))
+  const { audio_b64, cues } = await r.json()
+  const bytes = Uint8Array.from(atob(audio_b64), c => c.charCodeAt(0))
+  const audioBlob = new Blob([bytes], { type: 'audio/wav' })
+  return { audioBlob, cues: cues ?? null }
+}
+
 // â”€â”€ Module 4 â€” Coding â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const startCodingSession = (body) => withTimeout(60_000, (signal) => (
   post(`${M4}/session/start`, body, { signal })

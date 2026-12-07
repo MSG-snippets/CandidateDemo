@@ -2,8 +2,9 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import PipelineBar from '../components/PipelineBar'
 import BehaviorCamera from '../components/BehaviorCamera'
+import TalkingHeadCanvas from '../components/TalkingHeadCanvas'
 import Timer from '../components/Timer'
-import { startInterview, submitInterviewAnswer, finishInterviewEarly, synthesiseSpeech } from '../api'
+import { startInterview, submitInterviewAnswer, finishInterviewEarly, synthesiseSpeechWithCues } from '../api'
 import {
   Bot, User, ChevronRight, Loader2, CheckCircle2, AlertCircle, Send, Brain,
 } from 'lucide-react'
@@ -64,12 +65,27 @@ export default function InterviewPage() {
   const [ttsPending, setTtsPending] = useState(false)
   const [interviewReady, setInterviewReady] = useState(false)
 
+  // Shared mouth-open value (0–1) written by animateMouth, read by TalkingHeadCanvas (amplitude path)
+  const mouthOpenRef = useRef(0)
+  // Rhubarb cue timeline — set before playback, cleared on ended; null → amplitude path
+  const cuesRef = useRef(null)
+  // Wall-clock time (seconds) when current audio source started playing
+  const audioStartRef = useRef(0)
+
+  // Guard so initThree only runs once even though the effect deps include loading/interviewReady
+  const threeInitializedRef = useRef(false)
+
+  // Deps include loading+interviewReady so this effect re-fires when the canvas enters the DOM.
+  // On the splash/loading screens canvasRef.current is null; the guard prevents double-init.
   useEffect(() => {
+    if (threeInitializedRef.current) return
     const canvas = canvasRef.current
     if (!canvas) return
+    threeInitializedRef.current = true
 
     let animFrameId = null
     let renderer = null
+    let destroyed = false
 
     const initThree = async () => {
       // Kick off the 4.5 MB GLB fetch immediately — runs in parallel with JS imports
@@ -80,6 +96,9 @@ export default function InterviewPage() {
         import('three'),
         import('three/examples/jsm/loaders/GLTFLoader'),
       ])
+
+      // Guard: component may have unmounted while awaiting imports
+      if (destroyed) return
 
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
       renderer.setPixelRatio(window.devicePixelRatio)
@@ -108,7 +127,10 @@ export default function InterviewPage() {
       const loader = new GLTFLoader()
       try {
         const buffer = await glbPromise
+        // Guard: component may have unmounted while awaiting the GLB fetch
+        if (destroyed) { renderer.dispose(); return }
         const gltf = await loader.parseAsync(buffer, '')
+        if (destroyed) { renderer.dispose(); return }
         scene.add(gltf.scene)
         gltf.scene.traverse((node) => {
           if (node.isSkinnedMesh && node.morphTargetDictionary?.viseme_O !== undefined) {
@@ -120,6 +142,7 @@ export default function InterviewPage() {
         renderLoop()
       } catch {
         // GLB fetch/parse failed — build a procedural face so the avatar slot is live
+        if (destroyed) { renderer.dispose(); return }
         const skinMat  = new THREE.MeshStandardMaterial({ color: 0xf0c090 })
         const darkMat  = new THREE.MeshStandardMaterial({ color: 0x222222 })
         const mouthMat = new THREE.MeshStandardMaterial({ color: 0xdd4455 })
@@ -149,19 +172,21 @@ export default function InterviewPage() {
     initThree()
 
     return () => {
+      destroyed = true
       cancelAnimationFrame(animFrameId)
       cancelAnimationFrame(rafAvatarRef.current)
       try { audioSourceRef.current?.stop() } catch { /* already ended */ }
       audioCtxRef.current?.close()
       renderer?.dispose()
     }
-  }, [])
+  }, [loading, interviewReady])
 
   const speak = async (text) => {
     setTtsPending(true)
-    let blob
+    let audioBlob
+    let cues = null
     try {
-      blob = await synthesiseSpeech(text)
+      ;({ audioBlob, cues } = await synthesiseSpeechWithCues(text))
     } catch (err) {
       console.error('TTS failed:', err)
       setTtsPending(false)
@@ -174,7 +199,7 @@ export default function InterviewPage() {
     if (!ctx) return
     if (ctx.state === 'suspended') await ctx.resume()
 
-    const arrayBuffer = await blob.arrayBuffer()
+    const arrayBuffer = await audioBlob.arrayBuffer()
     const decoded = await ctx.decodeAudioData(arrayBuffer)
 
     try { audioSourceRef.current?.stop() } catch { /* already ended */ }
@@ -184,27 +209,51 @@ export default function InterviewPage() {
     audioSourceRef.current = source
 
     const analyser = ctx.createAnalyser()
+    // fftSize 256 gives 256 time-domain samples — enough resolution for speech
     analyser.fftSize = 256
+    // Disable the analyser's built-in smoothing: we apply our own fast-attack/slow-decay
+    // in animateMouth, so the extra 0.8 lag here just delays visual response to audio.
+    analyser.smoothingTimeConstant = 0
     analyserRef.current = analyser
 
     source.connect(analyser)
     analyser.connect(ctx.destination)
 
-    const dataArray = new Uint8Array(analyser.frequencyBinCount)
+    // Time-domain buffer: 256 samples, each 0-255 (128 = silence)
+    const dataArray = new Uint8Array(analyser.fftSize)
 
     // Use a closure-local id so a later speak() call doesn't cancel this loop (F1)
     let mouthRafId = null
+    let smoothedInfluence = 0
+
     const animateMouth = () => {
-      analyser.getByteFrequencyData(dataArray)
-      const mean = dataArray.reduce((s, v) => s + v, 0) / dataArray.length
+      // RMS amplitude from time-domain data: direct measure of speech loudness.
+      // Much better for lip-sync than frequency-bin mean (which stays near zero).
+      analyser.getByteTimeDomainData(dataArray)
+      let sum = 0
+      for (let i = 0; i < dataArray.length; i++) {
+        const s = (dataArray[i] - 128) / 128  // normalize to -1..1
+        sum += s * s
+      }
+      const rms = Math.sqrt(sum / dataArray.length)
+      // Typical speech RMS ≈ 0.05–0.3; multiply by 5 to fill the 0–1 range
+      const target = Math.min(1, rms * 5)
+      // Fast attack (0.5), slow decay (0.08) → natural open/close feel
+      smoothedInfluence += target > smoothedInfluence
+        ? (target - smoothedInfluence) * 0.5
+        : (target - smoothedInfluence) * 0.08
+
+      // Share the value with the photo-based TalkingHeadCanvas
+      mouthOpenRef.current = smoothedInfluence
+
       const mesh = morphMeshRef.current
       const idx = mouthIndexRef.current
       const procMouth = mouthMeshRef.current
       if (mesh && idx >= 0) {
-        mesh.morphTargetInfluences[idx] = mean / 255
+        mesh.morphTargetInfluences[idx] = smoothedInfluence
       } else if (procMouth) {
-        // scale.y: 0.4 (closed) → up to 2.0 (open)
-        procMouth.scale.y = 0.4 + (mean / 255) * 1.6
+        // scale.y: 0.4 (closed) → 2.0 (fully open)
+        procMouth.scale.y = 0.4 + smoothedInfluence * 1.6
       }
       mouthRafId = requestAnimationFrame(animateMouth)
       rafAvatarRef.current = mouthRafId
@@ -212,6 +261,9 @@ export default function InterviewPage() {
 
     source.onended = () => {
       cancelAnimationFrame(mouthRafId)
+      smoothedInfluence = 0
+      mouthOpenRef.current = 0
+      cuesRef.current = null
       const mesh = morphMeshRef.current
       const idx = mouthIndexRef.current
       const procMouth = mouthMeshRef.current
@@ -219,6 +271,9 @@ export default function InterviewPage() {
       if (procMouth) procMouth.scale.y = 0.4
     }
 
+    // Set cue timeline before playback so TalkingHeadCanvas picks it up on the first rAF
+    cuesRef.current = cues
+    audioStartRef.current = performance.now() / 1000
     source.start()
     animateMouth()
   }
@@ -234,13 +289,15 @@ export default function InterviewPage() {
         setSessionId(data.session_id)
         setCurrentQ(data.question)
         setHistory([{ role: 'ai', text: data.question.text, skill: data.question.skill, category: data.question.category, qNum: data.question.number, total: data.question.total, sourceTitle: data.question.source_title, sourceUrl: data.question.source_url, sourceAuthor: data.question.source_author, sourceLicense: data.question.source_license }])
+        // Show the interview view NOW so the canvas enters the DOM and initThree() starts
+        // loading the avatar while TTS is still being fetched — maximises overlap.
+        setLoading(false)
         const name = candidateName !== 'Candidate' ? `, ${candidateName}` : ''
         const welcome = `Welcome${name} to your AI technical interview. I'll ask you ${data.question.total} questions. Type your answers and press send. Let's begin.`
         await speak(welcome)
         await speak(data.question.text)
       } catch {
         setError('Could not connect to interview service. You can skip to the coding test.')
-      } finally {
         setLoading(false)
       }
     }
@@ -441,7 +498,17 @@ export default function InterviewPage() {
         <div className="w-52 border-l border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-black/20 flex-shrink-0 flex flex-col items-center pt-4 px-3 gap-3">
           {/* Avatar slot */}
           <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10">
+            {/* Three.js GLB avatar — always present, used as fallback */}
             <canvas ref={canvasRef} className="w-full h-full" />
+            {/* Photo-based talking head overlays Three.js when presenter.jpg is configured.
+                When no photo is configured it renders nothing (transparent). */}
+            <TalkingHeadCanvas
+              mouthOpenRef={mouthOpenRef}
+              cuesRef={cuesRef}
+              audioStartRef={audioStartRef}
+              onReady={() => setAvatarLoaded(true)}
+              onUnavailable={() => { /* Three.js handles avatarLoaded via setAvatarLoaded */ }}
+            />
             {!avatarLoaded && (
               <div className="absolute inset-0 flex items-center justify-center">
                 <Loader2 className="w-6 h-6 text-indigo-400 animate-spin" />
