@@ -135,11 +135,13 @@ export const synthesiseSpeech = async (text) => {
   return r.blob()
 }
 
-export const synthesiseSpeechWithCues = async (text, voice = 'af_heart', signal) => {
+export const synthesiseSpeechWithCues = async (text, voice = 'af_heart', signal, session_id = null, q_index = null) => {
+  const body = { text, voice }
+  if (session_id !== null && q_index !== null) { body.session_id = session_id; body.q_index = q_index }
   const r = await fetch(`${M3}/tts-with-cues`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, voice }),
+    body: JSON.stringify(body),
     signal,
   })
   if (!r.ok) return Promise.reject(await readError(r))

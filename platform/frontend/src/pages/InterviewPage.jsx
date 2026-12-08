@@ -195,7 +195,7 @@ export default function InterviewPage() {
     }
   }, [loading, interviewReady])
 
-  const speak = async (text, { video = true } = {}) => {
+  const speak = async (text, { video = true, q_index = null } = {}) => {
     if (stoppedRef.current) return false
     speechRef.current?.abort()
     try { audioSourceRef.current?.stop() } catch { /* already ended */ }
@@ -204,7 +204,7 @@ export default function InterviewPage() {
     speechRef.current = controller
     try {
       const played = video && await naturalPresenter.play(text, controller.signal)
-      if (!played && !controller.signal.aborted) await speakAudio(text, controller.signal)
+      if (!played && !controller.signal.aborted) await speakAudio(text, controller.signal, q_index)
       return !controller.signal.aborted
     } catch (err) {
       if (!controller.signal.aborted) console.error('Presenter playback failed:', err)
@@ -214,12 +214,12 @@ export default function InterviewPage() {
     }
   }
 
-  const speakAudio = async (text, signal) => {
+  const speakAudio = async (text, signal, q_index = null) => {
     setTtsPending(true)
     let audioBlob
     let cues = null
     try {
-      ;({ audioBlob, cues } = await synthesiseSpeechWithCues(text, 'am_michael', signal))
+      ;({ audioBlob, cues } = await synthesiseSpeechWithCues(text, 'am_michael', signal, sessionId, q_index))
     } catch (err) {
       console.error('TTS failed:', err)
       if (!signal.aborted) setTtsPending(false)
@@ -302,13 +302,17 @@ export default function InterviewPage() {
       signal.removeEventListener('abort', stop)
       cancelAnimationFrame(mouthRafId)
       smoothedInfluence = 0
-      mouthOpenRef.current = 0
-      cuesRef.current = null
-      const mesh = morphMeshRef.current
-      const idx = mouthIndexRef.current
-      const procMouth = mouthMeshRef.current
-      if (mesh && idx >= 0) mesh.morphTargetInfluences[idx] = 0
-      if (procMouth) procMouth.scale.y = 0.4
+      // Only reset shared state when this speech played to completion.
+      // If aborted, a newer speakAudio call already owns cuesRef / morph state.
+      if (!signal.aborted) {
+        mouthOpenRef.current = 0
+        cuesRef.current = null
+        const mesh = morphMeshRef.current
+        const idx = mouthIndexRef.current
+        const procMouth = mouthMeshRef.current
+        if (mesh && idx >= 0) mesh.morphTargetInfluences[idx] = 0
+        if (procMouth) procMouth.scale.y = 0.4
+      }
       finishPlayback()
     }
 
@@ -337,7 +341,7 @@ export default function InterviewPage() {
         const name = candidateName !== 'Candidate' ? `, ${candidateName}` : ''
         const welcome = `Welcome${name} to your AI technical interview. I'll ask you ${data.question.total} questions. Type your answers and press send. Let's begin.`
         if (!await speak(welcome, { video: false })) return
-        await speak(data.question.text)
+        await speak(data.question.text, { q_index: 0 })
       } catch {
         setError('Could not connect to interview service. You can skip to the coding test.')
         setLoading(false)
@@ -392,7 +396,7 @@ export default function InterviewPage() {
       } else {
         setCurrentQ(data.question)
         setHistory((h) => [...h, { role: 'ai', text: data.question.text, skill: data.question.skill, category: data.question.category, qNum: data.question.number, total: data.question.total, sourceTitle: data.question.source_title, sourceUrl: data.question.source_url, sourceAuthor: data.question.source_author, sourceLicense: data.question.source_license }])
-        speak(data.question.text)
+        speak(data.question.text, { q_index: data.question.number - 1 })
       }
     } catch {
       setError('Failed to submit. Try again.')
@@ -413,6 +417,10 @@ export default function InterviewPage() {
   const handleStart = () => {
     // Kick off the 4.5 MB GLB fetch immediately so it downloads while the API call runs
     glbFetchRef.current = fetch('/models/avatar.glb').then(r => r.arrayBuffer())
+    // Pre-load Three.js modules so they're in the browser module cache when
+    // the canvas enters the DOM — overlaps download with the API round-trip.
+    import('three').catch(() => {})
+    import('three/examples/jsm/loaders/GLTFLoader').catch(() => {})
     if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
       audioCtxRef.current = new AudioContext()
     }
