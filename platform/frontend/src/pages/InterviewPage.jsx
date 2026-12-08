@@ -86,6 +86,8 @@ export default function InterviewPage() {
 
   // Guard so initThree only runs once even though the effect deps include loading/interviewReady
   const threeInitializedRef = useRef(false)
+  // Pre-fetched GLB buffer — started in handleStart so download overlaps the API call
+  const glbFetchRef = useRef(null)
 
   // Deps include loading+interviewReady so this effect re-fires when the canvas enters the DOM.
   // On the splash/loading screens canvasRef.current is null; the guard prevents double-init.
@@ -100,8 +102,8 @@ export default function InterviewPage() {
     let destroyed = false
 
     const initThree = async () => {
-      // Kick off the 4.5 MB GLB fetch immediately — runs in parallel with JS imports
-      const glbPromise = fetch('/models/avatar.glb').then(r => r.arrayBuffer())
+      // Consume the pre-fetched GLB buffer (started in handleStart) or fetch now as fallback
+      const glbPromise = glbFetchRef.current ?? fetch('/models/avatar.glb').then(r => r.arrayBuffer())
 
       // Load Three.js and GLTFLoader in parallel (not sequentially)
       const [THREE, { GLTFLoader }] = await Promise.all([
@@ -409,6 +411,8 @@ export default function InterviewPage() {
   // F4: create AudioContext synchronously inside this click handler so the browser
   // treats subsequent resume() calls as being inside a user-gesture chain.
   const handleStart = () => {
+    // Kick off the 4.5 MB GLB fetch immediately so it downloads while the API call runs
+    glbFetchRef.current = fetch('/models/avatar.glb').then(r => r.arrayBuffer())
     if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
       audioCtxRef.current = new AudioContext()
     }
