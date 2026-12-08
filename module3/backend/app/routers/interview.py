@@ -1,3 +1,4 @@
+import asyncio
 import os
 import tempfile
 import uuid
@@ -14,7 +15,10 @@ from pydantic import BaseModel
 from app.database import get_db
 from app.models import InterviewSession
 from app.services.interviewer import select_questions, score_answer, QuestionGenerationError
+from app.services.tts_prefetch_cache import prefetch_tts_cues, evict_session
 from app.config import get_settings
+
+_DEFAULT_VOICE = "af_heart"
 
 router = APIRouter(tags=["interview"])
 MAX_SCORE_PER_Q = 10.0
@@ -86,7 +90,7 @@ def _q_payload(session: InterviewSession) -> dict:
 async def start_interview(req: StartRequest, db: AsyncSession = Depends(get_db)):
     # Previously: questions = await select_questions(req.skills or ["Python"])
     try:
-        questions = await select_questions(req.skills or ["Python"])
+        questions = await select_questions(req.skills or ["Python"], num_behavioral=0)
     except QuestionGenerationError as error:
         raise HTTPException(503, f"Interview questions could not be generated: {error}")
     session = InterviewSession(
@@ -103,6 +107,9 @@ async def start_interview(req: StartRequest, db: AsyncSession = Depends(get_db))
     db.add(session)
     await db.commit()
     await db.refresh(session)
+
+    q0 = session.questions[0]
+    asyncio.create_task(prefetch_tts_cues(session.id, 0, q0["q"], _DEFAULT_VOICE))
 
     return {
         "session_id": session.id,
@@ -143,6 +150,7 @@ async def submit_answer(session_id: str, req: AnswerRequest, db: AsyncSession = 
         session.raw_score = sum(a["score"] for a in answers)
         session.max_score = len(answers) * MAX_SCORE_PER_Q
         await db.commit()
+        evict_session(session_id)
         pct = round(session.raw_score / session.max_score * 100, 1) if session.max_score else 0
         return {
             "completed": True,
@@ -156,6 +164,10 @@ async def submit_answer(session_id: str, req: AnswerRequest, db: AsyncSession = 
 
     await db.commit()
     await db.refresh(session)
+
+    nq = session.questions[session.current_q]
+    asyncio.create_task(prefetch_tts_cues(session_id, session.current_q, nq["q"], _DEFAULT_VOICE))
+
     return {
         "completed": False,
         "question": _q_payload(session),
@@ -180,6 +192,7 @@ async def finish_early(session_id: str, db: AsyncSession = Depends(get_db)):
     session.raw_score = raw
     session.max_score = mx
     await db.commit()
+    evict_session(session_id)
     pct = round(raw / mx * 100, 1) if mx else 0
     return {"session_id": session_id, "score": round(raw, 2), "total": mx, "percentage": pct}
 
