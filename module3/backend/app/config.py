@@ -5,6 +5,7 @@ from pydantic_settings import BaseSettings
 
 
 DEFAULT_DATABASE_PATH = Path(__file__).resolve().parents[1] / "hcl_module3.db"
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 class Settings(BaseSettings):
@@ -34,6 +35,13 @@ class Settings(BaseSettings):
     # App
     app_name: str = "HCL Module 3 - Technical Interview"
     debug: bool = False
+    # Optional CPU-only neural presenter. Model assets stay outside Git.
+    natural_avatar_enabled: bool = True
+    natural_avatar_photo: Path = DEFAULT_DATABASE_PATH.parent / "presenter.jpg"
+    natural_avatar_cache: Path = REPO_ROOT / "output/avatar-cache"
+    natural_avatar_python: Path = REPO_ROOT / "tmp/liteavatar-cpu/.venv/Scripts/python.exe"
+    natural_avatar_source: Path = REPO_ROOT / "tmp/sadtalker-cpu/upstream"
+    natural_avatar_ffmpeg: Path = REPO_ROOT / "tmp/sadtalker-cpu/bin/ffmpeg.exe"
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:3000"]
 
     # Frame analysis

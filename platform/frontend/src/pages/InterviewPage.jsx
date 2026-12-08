@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import PipelineBar from '../components/PipelineBar'
 import BehaviorCamera from '../components/BehaviorCamera'
 import TalkingHeadCanvas from '../components/TalkingHeadCanvas'
+import useNaturalPresenter from '../components/useNaturalPresenter'
 import Timer from '../components/Timer'
 import { startInterview, submitInterviewAnswer, finishInterviewEarly, synthesiseSpeechWithCues } from '../api'
 import {
@@ -64,6 +65,17 @@ export default function InterviewPage() {
   const [avatarLoaded, setAvatarLoaded] = useState(false)
   const [ttsPending, setTtsPending] = useState(false)
   const [interviewReady, setInterviewReady] = useState(false)
+  const naturalPresenter = useNaturalPresenter()
+  const speechRef = useRef(null)
+  const stoppedRef = useRef(false)
+
+  useEffect(() => {
+    stoppedRef.current = false
+    return () => {
+      stoppedRef.current = true
+      speechRef.current?.abort()
+    }
+  }, [])
 
   // Shared mouth-open value (0–1) written by animateMouth, read by TalkingHeadCanvas (amplitude path)
   const mouthOpenRef = useRef(0)
@@ -181,17 +193,37 @@ export default function InterviewPage() {
     }
   }, [loading, interviewReady])
 
-  const speak = async (text) => {
+  const speak = async (text, { video = true } = {}) => {
+    if (stoppedRef.current) return false
+    speechRef.current?.abort()
+    try { audioSourceRef.current?.stop() } catch { /* already ended */ }
+    naturalPresenter.cancel()
+    const controller = new AbortController()
+    speechRef.current = controller
+    try {
+      const played = video && await naturalPresenter.play(text, controller.signal)
+      if (!played && !controller.signal.aborted) await speakAudio(text, controller.signal)
+      return !controller.signal.aborted
+    } catch (err) {
+      if (!controller.signal.aborted) console.error('Presenter playback failed:', err)
+      return false
+    } finally {
+      if (speechRef.current === controller) setTtsPending(false)
+    }
+  }
+
+  const speakAudio = async (text, signal) => {
     setTtsPending(true)
     let audioBlob
     let cues = null
     try {
-      ;({ audioBlob, cues } = await synthesiseSpeechWithCues(text))
+      ;({ audioBlob, cues } = await synthesiseSpeechWithCues(text, 'am_michael', signal))
     } catch (err) {
       console.error('TTS failed:', err)
-      setTtsPending(false)
+      if (!signal.aborted) setTtsPending(false)
       return
     }
+    if (signal.aborted) return
     setTtsPending(false)
 
     // AudioContext was created synchronously in handleStart (KTD4 / F4)
@@ -201,6 +233,7 @@ export default function InterviewPage() {
 
     const arrayBuffer = await audioBlob.arrayBuffer()
     const decoded = await ctx.decodeAudioData(arrayBuffer)
+    if (signal.aborted) return
 
     try { audioSourceRef.current?.stop() } catch { /* already ended */ }
 
@@ -259,7 +292,12 @@ export default function InterviewPage() {
       rafAvatarRef.current = mouthRafId
     }
 
+    let finishPlayback
+    const playbackEnded = new Promise(resolve => { finishPlayback = resolve })
+    const stop = () => { try { source.stop() } catch { /* already ended */ } }
+    signal.addEventListener('abort', stop, { once: true })
     source.onended = () => {
+      signal.removeEventListener('abort', stop)
       cancelAnimationFrame(mouthRafId)
       smoothedInfluence = 0
       mouthOpenRef.current = 0
@@ -269,6 +307,7 @@ export default function InterviewPage() {
       const procMouth = mouthMeshRef.current
       if (mesh && idx >= 0) mesh.morphTargetInfluences[idx] = 0
       if (procMouth) procMouth.scale.y = 0.4
+      finishPlayback()
     }
 
     // Set cue timeline before playback so TalkingHeadCanvas picks it up on the first rAF
@@ -276,6 +315,7 @@ export default function InterviewPage() {
     audioStartRef.current = performance.now() / 1000
     source.start()
     animateMouth()
+    await playbackEnded
   }
 
   useEffect(() => {
@@ -294,7 +334,7 @@ export default function InterviewPage() {
         setLoading(false)
         const name = candidateName !== 'Candidate' ? `, ${candidateName}` : ''
         const welcome = `Welcome${name} to your AI technical interview. I'll ask you ${data.question.total} questions. Type your answers and press send. Let's begin.`
-        await speak(welcome)
+        if (!await speak(welcome, { video: false })) return
         await speak(data.question.text)
       } catch {
         setError('Could not connect to interview service. You can skip to the coding test.')
@@ -307,6 +347,9 @@ export default function InterviewPage() {
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [history])
 
   const handleFinishEarly = async () => {
+    stoppedRef.current = true
+    speechRef.current?.abort()
+    naturalPresenter.cancel()
     try { audioSourceRef.current?.stop() } catch { /* already ended */ }
     const behaviorScore = cameraRef.current?.getScore() ?? null
     if (behaviorScore !== null) localStorage.setItem('plt_behavior_interview', String(behaviorScore))
@@ -325,6 +368,9 @@ export default function InterviewPage() {
 
   const handleSubmit = async () => {
     if (!answer.trim() || submitting) return
+    speechRef.current?.abort()
+    naturalPresenter.cancel()
+    try { audioSourceRef.current?.stop() } catch { /* already ended */ }
     const trimmed = answer.trim()
     setAnswer('')
     setSubmitting(true)
@@ -338,7 +384,7 @@ export default function InterviewPage() {
         localStorage.setItem(`plt_m3_session_${candidateId}`, sessionId)
         const closing = "Great work! You've completed all the interview questions. Your responses have been recorded. Please continue to the coding test."
         setHistory((h) => [...h, { role: 'ai', text: closing, skill: '', category: 'system' }])
-        speak(closing)
+        speak(closing, { video: false })
         const behaviorScore = cameraRef.current?.getScore() ?? null
         if (behaviorScore !== null) localStorage.setItem('plt_behavior_interview', String(behaviorScore))
       } else {
@@ -421,7 +467,7 @@ export default function InterviewPage() {
 
       {/* Header */}
       <div className="border-b border-slate-200 dark:border-white/10 bg-white/80 dark:bg-black/20 backdrop-blur px-6 py-3 flex-shrink-0">
-        <div className="max-w-3xl mx-auto flex items-center justify-between">
+        <div className="max-w-3xl mx-auto flex flex-wrap gap-3 items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/30 flex items-center justify-center">
               <Bot className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
@@ -452,7 +498,7 @@ export default function InterviewPage() {
       {/* Body: chat + camera side by side */}
       <div className="flex-1 flex overflow-hidden min-h-0">
         {/* Chat */}
-        <div className="flex-1 overflow-y-auto px-6 py-6">
+        <div className="flex-1 min-w-0 overflow-y-auto px-3 sm:px-6 py-6">
           <div className="max-w-2xl mx-auto space-y-4">
             {history.map((msg, i) => (
               <div key={i} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
@@ -495,7 +541,7 @@ export default function InterviewPage() {
         </div>
 
         {/* Camera panel */}
-        <div className="w-52 border-l border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-black/20 flex-shrink-0 flex flex-col items-center pt-4 px-3 gap-3">
+        <div className="w-40 sm:w-52 border-l border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-black/20 flex-shrink-0 flex flex-col items-center pt-4 px-2 sm:px-3 gap-3">
           {/* Avatar slot */}
           <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10">
             {/* Three.js GLB avatar — always present, used as fallback */}
@@ -509,6 +555,9 @@ export default function InterviewPage() {
               onReady={() => setAvatarLoaded(true)}
               onUnavailable={() => { /* Three.js handles avatarLoaded via setAvatarLoaded */ }}
             />
+            <video ref={naturalPresenter.videoRef} playsInline preload="auto"
+              aria-label="AI interviewer video"
+              className={`absolute inset-0 w-full h-full object-cover bg-white ${naturalPresenter.status === 'playing' ? '' : 'hidden'}`} />
             {!avatarLoaded && (
               <div className="absolute inset-0 flex items-center justify-center">
                 <Loader2 className="w-6 h-6 text-indigo-400 animate-spin" />
@@ -518,6 +567,14 @@ export default function InterviewPage() {
               <div className="absolute bottom-2 right-2 w-3 h-3 rounded-full bg-indigo-400 animate-pulse" />
             )}
           </div>
+          <p className="text-slate-500 dark:text-slate-400 text-[10px] text-center">AI presenter · Synthetic voice</p>
+          {naturalPresenter.status === 'preparing' && (
+            <div role="status" className="text-xs text-center space-y-2 text-slate-600 dark:text-slate-300">
+              <p>Preparing the presenter… New videos can take several minutes.</p>
+              <button onClick={naturalPresenter.hearNow} className="text-indigo-600 dark:text-indigo-300 underline cursor-pointer">Hear question now</button>
+            </div>
+          )}
+          {naturalPresenter.notice && <p role="status" className="text-[10px] text-slate-500 text-center">{naturalPresenter.notice}</p>}
           <BehaviorCamera ref={cameraRef} compact />
           <p className="text-slate-400 dark:text-slate-600 text-[10px] text-center px-2 leading-relaxed">Your camera feed is analyzed locally for behavioral patterns</p>
         </div>
@@ -545,7 +602,7 @@ export default function InterviewPage() {
                   <Send className="w-4 h-4" />
                 </button>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap gap-2 items-center justify-between">
                 <button onClick={handleFinishEarly} disabled={submitting}
                   className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition cursor-pointer underline underline-offset-2">
                   Skip / finish interview early
