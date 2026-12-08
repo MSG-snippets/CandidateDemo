@@ -6,7 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from app.database import init_db
 from app.routers.interview import router as interview_router
-from app.routers.tts import router as tts_router, _get_kokoro_pipeline
+from app.routers.tts import router as tts_router
+from app.services.tts_pipeline import _get_kokoro_pipeline
 from app.routers.talking_head import router as talking_head_router
 from app.routers.natural_avatar import router as natural_avatar_router, get_avatar_clips
 
