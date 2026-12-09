@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAppStore } from '../store/appStore'
+import { checkDuplicate } from '../services/duplicateCheck'
 import OnboardingShell from '../components/OnboardingShell'
+import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert'
 import { Button } from '../components/ui/button'
 import {
   Card,
@@ -20,6 +22,7 @@ export default function CandidateRegister() {
   const navigate = useNavigate()
   const draftCandidate = useAppStore((state) => state.draftCandidate)
   const setDraftCandidate = useAppStore((state) => state.setDraftCandidate)
+  const candidates = useAppStore((state) => state.candidates)
   const jobs = useAppStore((state) => state.jobs)
 
   const activeJobs = useMemo(() => jobs.filter((job) => job.isActive), [jobs])
@@ -31,6 +34,13 @@ export default function CandidateRegister() {
     selectedRoleId: draftCandidate?.selectedRoleId || activeJobs[0]?.id || ''
   })
   const [errors, setErrors] = useState({})
+  const [duplicateError, setDuplicateError] = useState(null)
+  const [resumeDraftData, setResumeDraftData] = useState(null)
+
+  const clearDuplicateState = () => {
+    setDuplicateError(null)
+    setResumeDraftData(null)
+  }
 
   const handleSubmit = (event) => {
     event.preventDefault()
@@ -43,6 +53,27 @@ export default function CandidateRegister() {
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
+    const duplicateResult = checkDuplicate(
+      form.email,
+      form.selectedRoleId,
+      candidates,
+      draftCandidate,
+      jobs
+    )
+
+    if (duplicateResult.type === 'completed') {
+      setDuplicateError(
+        `You have already applied for ${duplicateResult.roleName}. Each candidate may only apply once per role.`
+      )
+      return
+    }
+
+    if (duplicateResult.type === 'incomplete') {
+      setResumeDraftData(draftCandidate)
+      return
+    }
+
+    clearDuplicateState()
     setDraftCandidate({
       id: draftCandidate?.id || crypto.randomUUID(),
       name: form.name.trim(),
@@ -67,6 +98,36 @@ export default function CandidateRegister() {
             <CardDescription>These details are used to create your application profile.</CardDescription>
           </CardHeader>
           <CardContent>
+            {duplicateError && (
+              <Alert variant="destructive" className="mb-6">
+                <AlertTitle>Application already submitted</AlertTitle>
+                <AlertDescription>{duplicateError}</AlertDescription>
+              </Alert>
+            )}
+
+            {resumeDraftData && (
+              <Alert variant="warning" className="mb-6">
+                <AlertTitle>Unfinished application</AlertTitle>
+                <AlertDescription className="space-y-3">
+                  <p>
+                    You have an unfinished application for{' '}
+                    {jobs.find((j) => j.id === resumeDraftData.selectedRoleId)?.title ?? resumeDraftData.selectedRoleId}.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setDraftCandidate(resumeDraftData)
+                      navigate('/upload')
+                    }}
+                    className="border-amber-300 bg-white"
+                  >
+                    Continue Application
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            )}
+
             <form className="space-y-6" onSubmit={handleSubmit}>
               <div className="space-y-2">
                 <Label htmlFor="name">Full Name</Label>
@@ -84,7 +145,10 @@ export default function CandidateRegister() {
                   id="email"
                   type="email"
                   value={form.email}
-                  onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
+                  onChange={(event) => {
+                    clearDuplicateState()
+                    setForm((current) => ({ ...current, email: event.target.value }))
+                  }}
                 />
                 {errors.email && <p className="text-sm text-rose-600">{errors.email}</p>}
               </div>
@@ -106,9 +170,10 @@ export default function CandidateRegister() {
                   <select
                     id="selectedRoleId"
                     value={form.selectedRoleId}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      clearDuplicateState()
                       setForm((current) => ({ ...current, selectedRoleId: event.target.value }))
-                    }
+                    }}
                     aria-invalid={errors.selectedRoleId ? 'true' : undefined}
                     aria-describedby={errors.selectedRoleId ? 'selectedRoleId-error' : undefined}
                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
@@ -131,7 +196,7 @@ export default function CandidateRegister() {
                 <Link to="/" className="text-sm font-medium text-slate-600 hover:text-slate-900">
                   Back
                 </Link>
-                <Button type="submit" disabled={activeJobs.length === 0}>
+                <Button type="submit" disabled={activeJobs.length === 0 || !!duplicateError}>
                   Continue to Resume Upload
                 </Button>
               </CardFooter>
