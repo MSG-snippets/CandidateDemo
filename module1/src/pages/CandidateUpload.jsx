@@ -84,6 +84,7 @@ export default function CandidateUpload() {
       name: draftCandidate.name,
       email: draftCandidate.email,
       phone: draftCandidate.phone || null,
+      selectedRoleId: draftCandidate.selectedRoleId,
       cvFileName: analysis.cvFileName,
       rawText: analysis.rawText,
       summary: analysis.summary,
