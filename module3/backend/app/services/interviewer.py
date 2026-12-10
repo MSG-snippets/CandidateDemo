@@ -474,26 +474,32 @@ async def select_questions(
             })
         sources_by_id = {source["question_id"]: source for source in sources}
 
+        behavioral_instruction = (
+            "Create general behavioral questions with an empty source ID "
+            "and set their skill to Behavioral. "
+            if num_behavioral > 0 else ""
+        )
+        category_values = "technical or behavioral" if num_behavioral > 0 else "technical only"
         system_prompt = (
             "Create interview questions and return only a JSON object with a questions array. "
             "Each item must contain q, ideal, keywords (array of strings), skill, category, "
             "and source_question_id. Create original technical questions grounded in the supplied "
             "Stack Overflow question and accepted answer; assign each one the matching source "
-            "question ID and skill. Create general behavioral questions with an empty source ID "
-            "and set their skill to Behavioral. "
-            "Use category technical or behavioral. Questions must be answerable and distinct. "
+            f"question ID and skill. {behavioral_instruction}"
+            f"Use category {category_values}. Questions must be answerable and distinct. "
             "Keep each question under 25 words, each ideal answer under 40 words, and each keyword "
             "array to 4-6 short strings. Do not add explanations outside the JSON."
         )
 
+        behavioral_req = f", plus {num_behavioral} behavioral questions" if num_behavioral > 0 else ""
         user_payload = {
             "skills": normalized_skills,
             "sources": sources,
             "technical_question_count": num_technical,
             "behavioral_question_count": num_behavioral,
             "requirements": (
-                "Create the requested number of technical questions distributed across the skills, "
-                "plus general behavioral questions. Provide a concise ideal answer and 4-8 "
+                f"Create {num_technical} technical questions distributed across the skills"
+                f"{behavioral_req}. Provide a concise ideal answer and 4-8 "
                 "keywords for answer scoring for every question."
             ),
         }

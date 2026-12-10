@@ -117,7 +117,11 @@ export default function CandidateRegister() {
                     type="button"
                     variant="outline"
                     onClick={() => {
-                      setDraftCandidate(resumeDraftData)
+                      setDraftCandidate({
+                        ...resumeDraftData,
+                        name: form.name.trim(),
+                        phone: form.phone.trim() || null,
+                      })
                       navigate('/upload')
                     }}
                     className="border-amber-300 bg-white"
