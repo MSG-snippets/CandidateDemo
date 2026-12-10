@@ -6,6 +6,7 @@ import SkillBadge from '../components/SkillBadge'
 import OnboardingShell from '../components/OnboardingShell'
 import { parseResume } from '../services/resumeApi'
 import { scoreCandidate } from '../services/matcher'
+import { applyViaModule5 } from '../services/module5Api'
 import { useAppStore } from '../store/appStore'
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert'
 import { Badge } from '../components/ui/badge'
@@ -102,16 +103,27 @@ export default function CandidateUpload() {
       const matchResults = activeJobs.map((job) => scoreCandidate(candidate, job))
       matchResults.forEach((result) => addMatchResult(candidate.id, result))
 
+      const jobTitle = jobs.find((j) => j.id === draftCandidate.selectedRoleId)?.title ?? ''
+      const pipelineResult = await applyViaModule5(
+        draftCandidate.name,
+        draftCandidate.email,
+        analysis,
+        jobTitle
+      )
+
+      localStorage.setItem('plt_candidate_id', pipelineResult.candidate_id)
+      localStorage.setItem('plt_candidate_name', draftCandidate.name)
+      localStorage.setItem('plt_candidate_email', draftCandidate.email)
+      localStorage.setItem('plt_skills', JSON.stringify(pipelineResult.merged_skills))
+      localStorage.setItem('plt_difficulty', pipelineResult.difficulty)
+      localStorage.setItem('plt_num_questions', String(pipelineResult.num_questions))
+      localStorage.setItem('plt_job_title', pipelineResult.job_title)
+      localStorage.setItem('plt_cv_data', JSON.stringify(analysis))
+
       clearDraftCandidate()
-      pushToast({
-        message: 'Application submitted successfully.',
-        variant: 'success'
-      })
-      navigate('/applied', {
-        state: {
-          candidateId: candidate.id
-        }
-      })
+      window.location.href = 'http://localhost:5175/applied'
+    } catch (err) {
+      setError(err.message || 'Handoff to interview pipeline failed. Please try again.')
     } finally {
       setIsSubmitting(false)
     }
