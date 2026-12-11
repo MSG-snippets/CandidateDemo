@@ -1,4 +1,3 @@
-import asyncio
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
@@ -6,10 +5,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from app.database import init_db
 from app.routers.interview import router as interview_router
-from app.routers.tts import router as tts_router
-from app.services.tts_pipeline import _get_kokoro_pipeline
-from app.routers.talking_head import router as talking_head_router
-from app.routers.natural_avatar import router as natural_avatar_router, get_avatar_clips
 from app.routers.heygen import router as heygen_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)-8s | %(name)s — %(message)s")
@@ -22,7 +17,6 @@ async def lifespan(app: FastAPI):
     await init_db()
     logger.info("Module 3 ready.")
     yield
-    await asyncio.to_thread(get_avatar_clips().close)
 
 
 app = FastAPI(title="HCL Module 3 — AI Interview", version="2.0.0", lifespan=lifespan)
@@ -36,9 +30,6 @@ app.add_middleware(
 )
 
 app.include_router(interview_router)
-app.include_router(tts_router)
-app.include_router(talking_head_router)
-app.include_router(natural_avatar_router)
 app.include_router(heygen_router)
 
 
