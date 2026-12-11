@@ -151,6 +151,18 @@ export const synthesiseSpeechWithCues = async (text, voice = 'af_heart', signal,
   return { audioBlob, cues: cues ?? null }
 }
 
+// HeyGen signalling — used by HeyGenStreamPlayer (U3)
+export const heyGenStart = (sessionId, sdpAnswer) =>
+  withTimeout(15_000, (signal) =>
+    post(`${M3}/heygen/session/${encodeURIComponent(sessionId)}/start`, { sdp_answer: sdpAnswer }, { signal })
+  )
+export const stopHeyGenSession = (sessionId) =>
+  withTimeout(10_000, (signal) =>
+    fetch(`${M3}/heygen/session/${encodeURIComponent(sessionId)}`, { method: 'DELETE', signal }).then(r => {
+      if (!r.ok && r.status !== 404) return Promise.reject(`stopHeyGenSession failed: ${r.status}`)
+    })
+  )
+
 // â”€â”€ Module 4 â€” Coding â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const startCodingSession = (body) => withTimeout(60_000, (signal) => (
   post(`${M4}/session/start`, body, { signal })
