@@ -162,6 +162,15 @@ export const stopHeyGenSession = (sessionId) =>
       if (!r.ok && r.status !== 404) return Promise.reject(`stopHeyGenSession failed: ${r.status}`)
     })
   )
+// HeyGen session management — used by InterviewPage (U4)
+export const createHeyGenSession = (interviewId) =>
+  withTimeout(15_000, (signal) =>
+    post(`${M3}/heygen/session`, { interview_id: interviewId }, { signal })
+  )
+export const heyGenSpeak = (interviewId, text) =>
+  withTimeout(15_000, (signal) =>
+    post(`${M3}/heygen/session/${encodeURIComponent(interviewId)}/speak`, { text }, { signal })
+  )
 
 // â”€â”€ Module 4 â€” Coding â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const startCodingSession = (body) => withTimeout(60_000, (signal) => (

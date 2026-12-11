@@ -21,11 +21,11 @@ vi.mock('../api', () => ({
   }),
   submitInterviewAnswer: vi.fn(),
   finishInterviewEarly: vi.fn().mockResolvedValue({ percentage: 80 }),
-  // jsdom@16 Blob lacks arrayBuffer(); return a plain object with the method
-  synthesiseSpeechWithCues: vi.fn().mockResolvedValue({
-    audioBlob: { arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) },
-    cues: [],
+  createHeyGenSession: vi.fn().mockResolvedValue({
+    sdp_offer: 'v=0\r\no=- 0 0 IN IP4 0.0.0.0\r\n',
+    ice_servers: [],
   }),
+  heyGenSpeak: vi.fn().mockResolvedValue({}),
 }))
 
 vi.mock('../components/BehaviorCamera', async () => {
@@ -33,92 +33,11 @@ vi.mock('../components/BehaviorCamera', async () => {
   return { default: forwardRef(() => null) }
 })
 
-vi.mock('../components/TalkingHeadCanvas', () => ({
-  default: ({ onUnavailable }) => { onUnavailable?.(); return null },
+vi.mock('../components/HeyGenStreamPlayer', () => ({
+  default: ({ sessionId }) => sessionId
+    ? Object.assign(document.createElement('div'), { setAttribute: () => {} }) && null
+    : null,
 }))
-
-vi.mock('../components/useNaturalPresenter', () => ({
-  default: () => ({
-    videoRef: { current: null },
-    status: 'idle',
-    notice: '',
-    play: vi.fn().mockResolvedValue(false),
-    cancel: vi.fn(),
-    hearNow: vi.fn(),
-  }),
-}))
-
-vi.mock('three', () => ({
-  WebGLRenderer: vi.fn().mockImplementation(() => ({
-    setPixelRatio: vi.fn(),
-    setSize: vi.fn(),
-    render: vi.fn(),
-    dispose: vi.fn(),
-  })),
-  PerspectiveCamera: vi.fn().mockImplementation(() => ({
-    position: { set: vi.fn() },
-    lookAt: vi.fn(),
-  })),
-  Scene: vi.fn().mockImplementation(() => ({ add: vi.fn() })),
-  AmbientLight: vi.fn(),
-  DirectionalLight: vi.fn().mockImplementation(() => ({ position: { set: vi.fn() } })),
-  MeshStandardMaterial: vi.fn(),
-  Mesh: vi.fn(),
-  SphereGeometry: vi.fn(),
-}))
-
-vi.mock('three/examples/jsm/loaders/GLTFLoader', () => ({
-  GLTFLoader: vi.fn().mockImplementation(() => ({
-    parseAsync: vi.fn().mockResolvedValue({
-      scene: { traverse: vi.fn(), add: vi.fn() },
-    }),
-  })),
-}))
-
-// ── Shared browser-API mocks ──────────────────────────────────────────────────
-
-const mockArrayBuffer = new ArrayBuffer(8)
-
-function makeFetchMock() {
-  return vi.fn().mockImplementation((url) => {
-    if (typeof url === 'string' && url.includes('avatar.glb')) {
-      return Promise.resolve({
-        ok: true,
-        arrayBuffer: () => Promise.resolve(mockArrayBuffer),
-      })
-    }
-    return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
-  })
-}
-
-function makeAudioContextMock() {
-  const source = {
-    buffer: null,
-    connect: vi.fn(),
-    start: vi.fn(),
-    stop: vi.fn(),
-    onended: null,
-    addEventListener: vi.fn((event, cb, opts) => {
-      if (event === 'abort') {/* signal listener */}
-    }),
-    removeEventListener: vi.fn(),
-  }
-  const analyser = {
-    fftSize: 256,
-    smoothingTimeConstant: 0,
-    connect: vi.fn(),
-    getByteTimeDomainData: vi.fn(),
-  }
-  return vi.fn().mockImplementation(() => ({
-    state: 'running',
-    resume: vi.fn().mockResolvedValue(undefined),
-    close: vi.fn().mockResolvedValue(undefined),
-    decodeAudioData: vi.fn().mockResolvedValue({ duration: 1 }),
-    createAnalyser: vi.fn().mockReturnValue(analyser),
-    createBufferSource: vi.fn().mockReturnValue(source),
-    destination: {},
-  }))
-}
 
 // ── Test suite ────────────────────────────────────────────────────────────────
 
@@ -133,18 +52,8 @@ function renderPage() {
 // Import the component after all vi.mock calls so hoisting takes effect
 const { default: InterviewPage } = await import('./InterviewPage')
 
-describe('InterviewPage – avatar GLB load time', () => {
-  let fetchMock
-
+describe('InterviewPage – HeyGen stream flow', () => {
   beforeEach(() => {
-    fetchMock = makeFetchMock()
-    vi.stubGlobal('fetch', fetchMock)
-    vi.stubGlobal('AudioContext', makeAudioContextMock())
-    vi.stubGlobal('requestAnimationFrame', vi.fn())
-    vi.stubGlobal('cancelAnimationFrame', vi.fn())
-    vi.stubGlobal('performance', { now: vi.fn().mockReturnValue(0) })
-
-    // jsdom@16 + Node 22 experimental localStorage conflict — stub explicitly
     const store = {}
     vi.stubGlobal('localStorage', {
       setItem:    (k, v) => { store[k] = String(v) },
@@ -164,44 +73,15 @@ describe('InterviewPage – avatar GLB load time', () => {
     vi.unstubAllGlobals()
   })
 
-  it('fetches the GLB immediately when Start Interview is clicked', () => {
+  it('shows the splash screen before the interview starts', () => {
     renderPage()
-
-    expect(fetchMock).not.toHaveBeenCalledWith('/models/avatar.glb')
-
-    fireEvent.click(screen.getByText('Start Interview'))
-
-    // Synchronous assertion: fetch must have been called before any await
-    expect(fetchMock).toHaveBeenCalledWith('/models/avatar.glb')
-  })
-
-  it('fetches the GLB exactly once — initThree reuses the prefetched promise', async () => {
-    renderPage()
-    fireEvent.click(screen.getByText('Start Interview'))
-
-    // Let all async effects (startInterview → setLoading(false) → initThree) settle
-    await waitFor(() => {
-      expect(fetchMock.mock.calls.filter(([url]) => url === '/models/avatar.glb')).toHaveLength(1)
-    })
-
-    // After initThree has had time to run, still only one GLB fetch
-    const glbCalls = fetchMock.mock.calls.filter(([url]) => url === '/models/avatar.glb')
-    expect(glbCalls).toHaveLength(1)
-  })
-
-  it('creates AudioContext synchronously on Start click for browser user-gesture chain', () => {
-    renderPage()
-
-    expect(global.AudioContext).not.toHaveBeenCalled()
-
-    fireEvent.click(screen.getByText('Start Interview'))
-
-    expect(global.AudioContext).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(/Ready to begin/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /start interview/i })).toBeInTheDocument()
   })
 
   it('shows the loading spinner after Start is clicked and hides it once the interview loads', async () => {
     renderPage()
-    fireEvent.click(screen.getByText('Start Interview'))
+    fireEvent.click(screen.getByRole('button', { name: /start interview/i }))
 
     // Spinner is visible while the API call is in flight
     expect(screen.getByText(/preparing your interview/i)).toBeInTheDocument()
@@ -209,6 +89,25 @@ describe('InterviewPage – avatar GLB load time', () => {
     // Once startInterview resolves, the interview view replaces the spinner
     await waitFor(() => {
       expect(screen.queryByText(/preparing your interview/i)).not.toBeInTheDocument()
+    })
+  })
+
+  it('displays the first question after startInterview resolves', async () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /start interview/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText('What is a closure?')).toBeInTheDocument()
+    })
+  })
+
+  it('calls createHeyGenSession with the interview session_id', async () => {
+    const { createHeyGenSession } = await import('../api')
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /start interview/i }))
+
+    await waitFor(() => {
+      expect(createHeyGenSession).toHaveBeenCalledWith('sess-1')
     })
   })
 })
