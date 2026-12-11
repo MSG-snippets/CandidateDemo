@@ -37,6 +37,19 @@ class SpeakBody(BaseModel):
     text: str
 
 
+@router.get("/token")
+async def get_token():
+    """Return the HeyGen API key and avatar config for browser-side API calls."""
+    cfg = get_settings()
+    if not cfg.heygen_api_key:
+        raise HTTPException(503, "HeyGen API key not configured")
+    return {
+        "api_key": cfg.heygen_api_key,
+        "avatar_id": cfg.heygen_avatar_id,
+        "avatar_style": cfg.heygen_avatar_style,
+    }
+
+
 @router.post("/session")
 async def create_session(
     body: CreateSessionBody,

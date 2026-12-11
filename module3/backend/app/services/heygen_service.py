@@ -1,11 +1,23 @@
 import httpx
+import truststore
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update
 
 from app.models import InterviewSession
+from app.config import get_settings
 
-HEYGEN_BASE = "https://api.heygen.com"
+# Inject Windows system CA chain so httpx trusts corporate TLS inspection certs
+truststore.inject_into_ssl()
+
+_TIMEOUT = httpx.Timeout(connect=15.0, read=30.0, write=15.0, pool=5.0)
+
+def _http_client() -> httpx.AsyncClient:
+    """httpx client using system CA chain (corporate proxy TLS interception)."""
+    return httpx.AsyncClient(timeout=_TIMEOUT)
+
+def _heygen_base() -> str:
+    return get_settings().heygen_base_url
 
 
 class HeyGenService:
@@ -18,11 +30,16 @@ class HeyGenService:
     async def create_session(self, interview_id: str, db: AsyncSession) -> dict:
         if not self._api_key:
             raise HTTPException(503, "HeyGen API key not configured")
-        async with httpx.AsyncClient() as client:
+        cfg = get_settings()
+        body: dict = {}
+        if cfg.heygen_avatar_id:
+            body["avatar_id"] = cfg.heygen_avatar_id
+            body["avatar_style"] = cfg.heygen_avatar_style
+        async with _http_client() as client:
             r = await client.post(
-                f"{HEYGEN_BASE}/v1/streaming.new",
+                f"{_heygen_base()}/v1/streaming.new",
                 headers=self._headers(),
-                json={},
+                json=body,
             )
         if not r.is_success:
             raise HTTPException(502, f"HeyGen session create failed: {r.status_code}")
@@ -47,9 +64,9 @@ class HeyGenService:
 
     async def start_session(self, interview_id: str, sdp_answer: str, db: AsyncSession) -> None:
         session_id = await self._require_session(interview_id, db)
-        async with httpx.AsyncClient() as client:
+        async with _http_client() as client:
             r = await client.post(
-                f"{HEYGEN_BASE}/v1/streaming.start",
+                f"{_heygen_base()}/v1/streaming.start",
                 headers=self._headers(),
                 json={"session_id": session_id, "sdp": sdp_answer},
             )
@@ -58,9 +75,9 @@ class HeyGenService:
 
     async def speak(self, interview_id: str, text: str, db: AsyncSession) -> None:
         session_id = await self._require_session(interview_id, db)
-        async with httpx.AsyncClient() as client:
+        async with _http_client() as client:
             r = await client.post(
-                f"{HEYGEN_BASE}/v1/streaming.task",
+                f"{_heygen_base()}/v1/streaming.task",
                 headers=self._headers(),
                 json={"session_id": session_id, "text": text, "task_type": "talk"},
             )
@@ -78,9 +95,9 @@ class HeyGenService:
             .where(InterviewSession.id == interview_id)
             .values(heygen_session_id=None)
         )
-        async with httpx.AsyncClient() as client:
+        async with _http_client() as client:
             r = await client.delete(
-                f"{HEYGEN_BASE}/v1/streaming.stop",
+                f"{_heygen_base()}/v1/streaming.stop",
                 headers=self._headers(),
                 json={"session_id": row},
             )

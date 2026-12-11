@@ -4,7 +4,7 @@ import PipelineBar from '../components/PipelineBar'
 import BehaviorCamera from '../components/BehaviorCamera'
 import HeyGenStreamPlayer from '../components/HeyGenStreamPlayer'
 import Timer from '../components/Timer'
-import { startInterview, submitInterviewAnswer, finishInterviewEarly, createHeyGenSession, heyGenSpeak } from '../api'
+import { startInterview, submitInterviewAnswer, finishInterviewEarly } from '../api'
 import {
   Bot, User, ChevronRight, Loader2, CheckCircle2, AlertCircle, Send, Brain,
 } from 'lucide-react'
@@ -27,6 +27,7 @@ const CATEGORY_COLORS = {
 export default function InterviewPage() {
   const navigate = useNavigate()
   const cameraRef = useRef(null)
+  const avatarRef = useRef(null)
   const interviewStartedRef = useRef(false)
   const candidateId   = localStorage.getItem('plt_candidate_id') || ''
   const candidateName = localStorage.getItem('plt_candidate_name') || 'Candidate'
@@ -48,9 +49,7 @@ export default function InterviewPage() {
   const textareaRef = useRef(null)
 
   // HeyGen stream state
-  const [heyGenSessionId, setHeyGenSessionId] = useState(null)
-  const [heyGenSdpOffer, setHeyGenSdpOffer] = useState(null)
-  const [heyGenIceServers, setHeyGenIceServers] = useState(null)
+  const [avatarInterviewId, setAvatarInterviewId] = useState(null)
   const [avatarReady, setAvatarReady] = useState(false)
 
   const sessionIdRef = useRef(null)
@@ -64,10 +63,9 @@ export default function InterviewPage() {
   }, [])
 
   const speak = async (text) => {
-    if (stoppedRef.current || !sessionIdRef.current) return false
+    if (stoppedRef.current || !avatarRef.current) return false
     try {
-      await heyGenSpeak(sessionIdRef.current, text)
-      return true
+      return await avatarRef.current.speak(text)
     } catch (err) {
       if (!stoppedRef.current) console.error('HeyGen speak failed:', err)
       return false
@@ -113,15 +111,8 @@ export default function InterviewPage() {
         const welcome = `Welcome${name} to your AI technical interview. I'll ask you ${data.question.total} questions. Type your answers and press send. Let's begin.`
         pendingSpeechRef.current = { welcome, question: data.question.text }
 
-        try {
-          const heyData = await createHeyGenSession(data.session_id)
-          setHeyGenSdpOffer(heyData.sdp_offer)
-          setHeyGenIceServers(heyData.ice_servers)
-          setHeyGenSessionId(data.session_id)
-        } catch {
-          // HeyGen unavailable — continue as text-only interview
-          pendingSpeechRef.current = null
-        }
+        // Start the avatar — it fetches its own API key and connects to HeyGen directly
+        setAvatarInterviewId(data.session_id)
       } catch {
         setError('Could not connect to interview service. You can skip to the coding test.')
       }
@@ -133,7 +124,7 @@ export default function InterviewPage() {
 
   const handleFinishEarly = async () => {
     stoppedRef.current = true
-    setHeyGenSessionId(null)
+    setAvatarInterviewId(null)
     const behaviorScore = cameraRef.current?.getScore() ?? null
     if (behaviorScore !== null) localStorage.setItem('plt_behavior_interview', String(behaviorScore))
     if (sessionId) {
@@ -160,7 +151,7 @@ export default function InterviewPage() {
       if (data.completed) {
         setCompleted(true)
         setResult(data.result)
-        setHeyGenSessionId(null)
+        setAvatarInterviewId(null)
         localStorage.setItem(`plt_m3_session_${candidateId}`, sessionId)
         const closing = "Great work! You've completed all the interview questions. Your responses have been recorded. Please continue to the coding test."
         setHistory((h) => [...h, { role: 'ai', text: closing, skill: '', category: 'system' }])
@@ -328,18 +319,17 @@ export default function InterviewPage() {
           {/* Avatar slot */}
           <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10">
             <HeyGenStreamPlayer
-              sessionId={heyGenSessionId}
-              sdpOffer={heyGenSdpOffer}
-              iceServers={heyGenIceServers}
+              ref={avatarRef}
+              interviewId={avatarInterviewId}
               onReady={handleHeyGenReady}
               onError={() => setAvatarReady(true)}
             />
-            {!heyGenSessionId && (
+            {!avatarInterviewId && (
               <div className="absolute inset-0 flex items-center justify-center">
                 <Bot className="w-8 h-8 text-slate-300 dark:text-slate-600" />
               </div>
             )}
-            {heyGenSessionId && !avatarReady && (
+            {avatarInterviewId && !avatarReady && (
               <div className="absolute inset-0 flex items-center justify-center bg-slate-100/80 dark:bg-slate-800/80">
                 <Loader2 className="w-6 h-6 text-indigo-400 animate-spin" />
               </div>
