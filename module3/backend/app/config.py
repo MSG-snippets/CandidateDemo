@@ -1,11 +1,11 @@
 ﻿from functools import lru_cache
-from pathlib import Path
 
 from pydantic_settings import BaseSettings
 
 
+from pathlib import Path
+
 DEFAULT_DATABASE_PATH = Path(__file__).resolve().parents[1] / "hcl_module3.db"
-REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 class Settings(BaseSettings):
@@ -32,16 +32,12 @@ class Settings(BaseSettings):
     stt_provider: str = "faster_whisper"  # "faster_whisper" | "openai"
     stt_model: str = "small"
 
+    # HeyGen Streaming Avatar
+    heygen_api_key: str = ""
+
     # App
     app_name: str = "HCL Module 3 - Technical Interview"
     debug: bool = False
-    # Optional CPU-only neural presenter. Model assets stay outside Git.
-    natural_avatar_enabled: bool = True
-    natural_avatar_photo: Path = DEFAULT_DATABASE_PATH.parent / "presenter.jpg"
-    natural_avatar_cache: Path = REPO_ROOT / "output/avatar-cache"
-    natural_avatar_python: Path = REPO_ROOT / "tmp/liteavatar-cpu/.venv/Scripts/python.exe"
-    natural_avatar_source: Path = REPO_ROOT / "tmp/sadtalker-cpu/upstream"
-    natural_avatar_ffmpeg: Path = REPO_ROOT / "tmp/sadtalker-cpu/bin/ffmpeg.exe"
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:3000"]
 
     # Frame analysis
