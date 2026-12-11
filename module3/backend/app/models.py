@@ -20,3 +20,4 @@ class InterviewSession(Base):
     completed = Column(Boolean, default=False)
     started_at = Column(DateTime, default=datetime.utcnow)
     completed_at = Column(DateTime, nullable=True)
+    heygen_session_id = Column(String, nullable=True)

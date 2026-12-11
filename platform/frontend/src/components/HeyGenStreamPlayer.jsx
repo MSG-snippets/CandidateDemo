@@ -29,6 +29,7 @@ export default function HeyGenStreamPlayer({ sessionId, sdpOffer, iceServers, on
         }
 
         pc.onconnectionstatechange = () => {
+          if (cancelled) return
           if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
             onError?.()
           }
@@ -38,6 +39,7 @@ export default function HeyGenStreamPlayer({ sessionId, sdpOffer, iceServers, on
         const answer = await pc.createAnswer()
         await pc.setLocalDescription(answer)
 
+        if (cancelled) return
         await heyGenStart(sessionId, answer.sdp)
       } catch (err) {
         if (!cancelled) onError?.()

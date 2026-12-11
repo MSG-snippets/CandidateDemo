@@ -125,32 +125,6 @@ export const transcribeAudio = (blob) => withTimeout(120_000, async (signal) => 
   const res = await fetch(`${M3}/transcribe`, { method: 'POST', body: form, signal })
   return json(res)
 })
-export const synthesiseSpeech = async (text) => {
-  const r = await fetch(`${M3}/tts`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text }),
-  })
-  if (!r.ok) return Promise.reject(await readError(r))
-  return r.blob()
-}
-
-export const synthesiseSpeechWithCues = async (text, voice = 'af_heart', signal, session_id = null, q_index = null) => {
-  const body = { text, voice }
-  if (session_id !== null && q_index !== null) { body.session_id = session_id; body.q_index = q_index }
-  const r = await fetch(`${M3}/tts-with-cues`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal,
-  })
-  if (!r.ok) return Promise.reject(await readError(r))
-  const { audio_b64, cues } = await r.json()
-  const bytes = Uint8Array.from(atob(audio_b64), c => c.charCodeAt(0))
-  const audioBlob = new Blob([bytes], { type: 'audio/wav' })
-  return { audioBlob, cues: cues ?? null }
-}
-
 // HeyGen signalling — used by HeyGenStreamPlayer (U3)
 export const heyGenStart = (sessionId, sdpAnswer) =>
   withTimeout(15_000, (signal) =>
