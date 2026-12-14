@@ -10,6 +10,7 @@ import CodingEditorPage from './pages/CodingEditorPage'
 import FinalReportPage from './pages/FinalReportPage'
 import HRDashboard from './pages/HRDashboard'
 import TestInstructionsPage from './pages/TestInstructionsPage'
+import SupplyDemandPage from './pages/SupplyDemandPage'
 
 export default function App() {
   return (
@@ -26,6 +27,7 @@ export default function App() {
         <Route path="/coding/:problemId" element={<CodingEditorPage />} />
         <Route path="/report" element={<FinalReportPage />} />
         <Route path="/hr" element={<HRDashboard />} />
+        <Route path="/supply-demand" element={<SupplyDemandPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>
