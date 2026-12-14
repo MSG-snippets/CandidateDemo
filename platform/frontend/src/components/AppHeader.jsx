@@ -23,11 +23,11 @@ export default function AppHeader() {
         </Link>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <NavLink to="/hr" className={navClass}>
-            <ShieldCheck className="w-4 h-4" /> HR Portal
+          <NavLink to="/hr" className={navClass} aria-label="HR Portal">
+            <ShieldCheck className="w-4 h-4" /> <span className="hidden sm:inline">HR Portal</span>
           </NavLink>
-          <NavLink to="/supply-demand" className={navClass}>
-            <BarChart3 className="w-4 h-4" /> Supply vs Demand
+          <NavLink to="/supply-demand" className={navClass} aria-label="Supply vs Demand">
+            <BarChart3 className="w-4 h-4" /> <span className="hidden sm:inline">Supply vs Demand</span>
           </NavLink>
         </div>
       </div>
