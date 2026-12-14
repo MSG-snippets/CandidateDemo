@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { listJobs, getApplicationStatus, generateTest } from '../api'
 import {
-  Brain, Briefcase, ChevronRight, Loader2, AlertCircle, ShieldCheck, MapPin,
+  Briefcase, ChevronRight, Loader2, AlertCircle, MapPin,
   Code2, Search, CheckCircle2, Clock, XCircle, Play,
 } from 'lucide-react'
-import ThemeToggle from '../components/ThemeToggle'
+import AppHeader from '../components/AppHeader'
 
 const DIFF_COLORS = {
   easy: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20',
@@ -172,25 +172,7 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 bg-white/90 dark:bg-black/30 backdrop-blur">
-        <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/30 flex items-center justify-center">
-              <Brain className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-            </div>
-            <div>
-              <p className="text-slate-900 dark:text-slate-100 font-bold text-sm leading-none">HCL Eval Platform</p>
-              <p className="text-slate-500 text-xs">AI-powered candidate assessment</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
-            <Link to="/hr" className="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 text-sm px-3 py-2 rounded-xl transition">
-              <ShieldCheck className="w-4 h-4" /> HR Portal
-            </Link>
-          </div>
-        </div>
-      </header>
+      <AppHeader />
 
       <div className="max-w-5xl mx-auto px-6 py-14">
         <div className="text-center mb-12">
