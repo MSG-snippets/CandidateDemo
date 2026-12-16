@@ -217,7 +217,8 @@ Open `http://localhost:5175`
 ## HR Portal
 
 URL: `http://localhost:5175/hr`
-Password: `REDACTED_DEMO_PASSWORD`
+<!-- Demo password (sensitive, do not publish): `REDACTED_DEMO_PASSWORD` -->
+<!-- Password: ask the project owner for the HR demo password. -->
 
 **What you can do:**
 

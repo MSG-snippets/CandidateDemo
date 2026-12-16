@@ -27,7 +27,8 @@ This guide is for presenting the integrated application in `platform/frontend`. 
 
 ## HR Demo
 
-1. Open `http://localhost:5175/hr` and enter the demo password `REDACTED_DEMO_PASSWORD`.
+<!-- Demo password (sensitive, do not publish): `REDACTED_DEMO_PASSWORD` -->
+1. Open `http://localhost:5175/hr` and enter the demo password (ask the project owner).
 2. Show the **Jobs** tab and the role used for the candidate application.
 3. In **Applications**, find the candidate by name, email, or Candidate ID and open the detailed report.
 4. Review the CV, written, interview, behavior, coding, and final scores, along with the recommendation, strengths, concerns, and assessment details. Scores can be absent or lower when a stage was skipped or not submitted.

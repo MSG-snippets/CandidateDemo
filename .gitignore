@@ -48,3 +48,18 @@ Thumbs.db
 
 # venv backup copies
 .venv-py314-backup/
+
+# Secrets and credentials: never commit these
+# (the '.env' rule above already covers .env files in every folder; the rules below cover the variants it misses)
+.env.*
+!.env.example
+*.local
+secrets/
+secrets.*
+credentials.json
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+*.kdbx

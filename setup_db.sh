@@ -57,20 +57,26 @@ if [ -z "$PG_USER" ]; then
     exit 1
 fi
 
+# SENSITIVE: the hcl_user database password is NOT stored in this file.
+# Export it in your shell before running this script, for example:
+#   export HCL_DB_PASSWORD='choose-a-strong-password'
+if [ -z "${HCL_DB_PASSWORD:-}" ]; then
+    echo ""
+    echo "ERROR: HCL_DB_PASSWORD is not set."
+    echo "Run: export HCL_DB_PASSWORD='your-password'  and then re-run this script."
+    echo ""
+    exit 1
+fi
+
 echo "Connecting as PostgreSQL user: $PG_USER"
 echo "Setting up CandEvalAI database..."
 
-"$PSQL" -U "$PG_USER" -d template1 << 'EOF'
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'hcl_user') THEN
-    CREATE USER hcl_user WITH PASSWORD 'REDACTED_DB_PASSWORD';
-    RAISE NOTICE 'Created user hcl_user';
-  ELSE
-    RAISE NOTICE 'User hcl_user already exists';
-  END IF;
-END
-$$;
+# The password is passed as a psql variable (-v hcl_pw=...) and used via :'hcl_pw',
+# which psql quotes safely. The SQL below is quoted ('EOF') so the shell leaves it alone.
+"$PSQL" -U "$PG_USER" -d template1 -v hcl_pw="$HCL_DB_PASSWORD" << 'EOF'
+-- Create the app role only if it does not exist yet.
+SELECT format('CREATE USER hcl_user WITH PASSWORD %L', :'hcl_pw')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'hcl_user')\gexec
 
 SELECT 'CREATE DATABASE hcl_db OWNER hcl_user'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'hcl_db')\gexec
