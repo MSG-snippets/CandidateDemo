@@ -7,7 +7,8 @@ import {
   ExternalLink, Brain, FileQuestion, AlignLeft,
 } from 'lucide-react'
 
-const HR_PASSWORD = 'REDACTED_DEMO_PASSWORD'
+// SENSITIVE: the HR password is not stored in source. Set VITE_HR_PASSWORD in your local .env file.
+const HR_PASSWORD = import.meta.env.VITE_HR_PASSWORD || ''
 
 const DIFF_STYLES = {
   easy: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',

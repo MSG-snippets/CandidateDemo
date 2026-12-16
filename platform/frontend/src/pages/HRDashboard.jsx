@@ -9,7 +9,8 @@ import {
 import ThemeToggle from '../components/ThemeToggle'
 import { downloadCandidateWorkbook, downloadAllCandidatesWorkbook } from '../utils/candidateWorkbook'
 
-const HR_PASSWORD = 'REDACTED_DEMO_PASSWORD'
+// SENSITIVE: the HR password is not stored in source. Set VITE_HR_PASSWORD in your local .env file.
+const HR_PASSWORD = import.meta.env.VITE_HR_PASSWORD || ''
 const AUTH_KEY = 'plt_hr_auth'
 
 function HRLogin({ onAuth }) {

@@ -10,7 +10,7 @@ import {
 // Security fix: the hardcoded HR password was shipped in the client bundle, so it
 // was readable by anyone. The entered value is now the admin key, which the backend
 // validates. Previous value kept for reference:
-// const HR_PASSWORD = 'REDACTED_DEMO_PASSWORD'
+// HR password is read from VITE_HR_PASSWORD; it is not stored in source.
 
 const DIFF_STYLES = {
   easy: 'bg-emerald-500/15 text-emerald-400',

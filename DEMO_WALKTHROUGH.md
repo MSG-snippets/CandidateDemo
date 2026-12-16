@@ -27,7 +27,6 @@ This guide is for presenting the integrated application in `platform/frontend`. 
 
 ## HR Demo
 
-<!-- Demo password (sensitive, do not publish): `REDACTED_DEMO_PASSWORD` -->
 1. Open `http://localhost:5175/hr` and enter the demo password (ask the project owner).
 2. Show the **Jobs** tab and the role used for the candidate application.
 3. In **Applications**, find the candidate by name, email, or Candidate ID and open the detailed report.

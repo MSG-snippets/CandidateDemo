@@ -7,7 +7,7 @@
 ### 1. Access the HR Portal
 
 1. Open `http://localhost:5175/hr`
-<!-- 2. Enter password: `REDACTED_DEMO_PASSWORD` (demo password, sensitive, do not publish) -->
+2. Enter the HR demo password (ask the project owner).
 
 ---
 
