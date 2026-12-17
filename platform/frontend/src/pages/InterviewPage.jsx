@@ -14,7 +14,12 @@ const INTERVIEW_DURATION = 30 * 60
 function getInterviewTimeRemaining(candidateId) {
   const key = `plt_interview_start_${candidateId}`
   const stored = localStorage.getItem(key)
-  if (stored) return Math.max(0, INTERVIEW_DURATION - Math.floor((Date.now() - parseInt(stored)) / 1000))
+  if (stored) {
+    const remaining = INTERVIEW_DURATION - Math.floor((Date.now() - parseInt(stored)) / 1000)
+    // Time still left on this attempt: keep it, so a page refresh does not reset the clock.
+    if (remaining > 0) return remaining
+  }
+  // No attempt, or the earlier attempt ran out (abandoned): start a fresh 30 minutes.
   localStorage.setItem(key, String(Date.now()))
   return INTERVIEW_DURATION
 }

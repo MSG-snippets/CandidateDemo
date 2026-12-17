@@ -97,6 +97,20 @@ describe('InterviewPage – avatar flow', () => {
     })
   })
 
+  it('starts a fresh 30 minutes when the earlier attempt ran out, so the answer box stays available', async () => {
+    // An abandoned attempt that started 31 minutes ago.
+    localStorage.setItem('plt_interview_start_cand-1', String(Date.now() - 31 * 60 * 1000))
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /start interview/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText('What is a closure?')).toBeInTheDocument()
+    })
+    expect(screen.getByRole('textbox')).toBeEnabled()
+    const restartedAt = Number(localStorage.getItem('plt_interview_start_cand-1'))
+    expect(Date.now() - restartedAt).toBeLessThan(5000)
+  })
+
   it('does not call HeyGen APIs (the avatar runs locally)', async () => {
     const { createHeyGenSession, heyGenSpeak } = await import('../api')
     renderPage()
