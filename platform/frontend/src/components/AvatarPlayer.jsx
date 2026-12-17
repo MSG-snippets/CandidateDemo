@@ -41,6 +41,8 @@ function AvatarCard({ id, active }) {
       data-avatar={id}
       style={{ display: active ? '' : 'none' }}
     >
+      {/* The engine fills this select with the best female voice and speaks with it. */}
+      <select id={`voice-select-${id}`} hidden aria-hidden="true" />
       <div className="emblem-chip">{info.emblem}</div>
       <div className="avatar-stage">
         <div className="wave-ring wave-1" />

@@ -25,7 +25,7 @@ class AvatarEngine {
         badge: document.getElementById("badge-kavya"),
         canvas: document.querySelector("#avatar-card-kavya .lip-sync-canvas"),
         mouthNorm: { x: 0.5, y: 0.438, w: 0.086, h: 0.026 },
-        pitch: 0.98,
+        pitch: 1.12,
         rate: 0.96,
       },
     };
