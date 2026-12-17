@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import PipelineBar from '../components/PipelineBar'
 import BehaviorCamera from '../components/BehaviorCamera'
-import HeyGenStreamPlayer from '../components/HeyGenStreamPlayer'
+import AvatarPlayer from '../components/AvatarPlayer'
 import Timer from '../components/Timer'
 import { startInterview, submitInterviewAnswer, finishInterviewEarly } from '../api'
 import {
@@ -48,7 +48,7 @@ export default function InterviewPage() {
   const bottomRef   = useRef(null)
   const textareaRef = useRef(null)
 
-  // HeyGen stream state
+  // Avatar state
   const [avatarInterviewId, setAvatarInterviewId] = useState(null)
   const [avatarReady, setAvatarReady] = useState(false)
 
@@ -67,12 +67,12 @@ export default function InterviewPage() {
     try {
       return await avatarRef.current.speak(text)
     } catch (err) {
-      if (!stoppedRef.current) console.error('HeyGen speak failed:', err)
+      if (!stoppedRef.current) console.error('Avatar speak failed:', err)
       return false
     }
   }
 
-  const handleHeyGenReady = async () => {
+  const handleAvatarReady = async () => {
     setAvatarReady(true)
     const pending = pendingSpeechRef.current
     if (!pending || stoppedRef.current) return
@@ -111,7 +111,7 @@ export default function InterviewPage() {
         const welcome = `Welcome${name} to your AI technical interview. I'll ask you ${data.question.total} questions. Type your answers and press send. Let's begin.`
         pendingSpeechRef.current = { welcome, question: data.question.text }
 
-        // Start the avatar — it fetches its own API key and connects to HeyGen directly
+        // Start the avatar for this session
         setAvatarInterviewId(data.session_id)
       } catch {
         setError('Could not connect to interview service. You can skip to the coding test.')
@@ -318,10 +318,10 @@ export default function InterviewPage() {
         <div className="w-40 sm:w-52 border-l border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-black/20 flex-shrink-0 flex flex-col items-center pt-4 px-2 sm:px-3 gap-3">
           {/* Avatar slot */}
           <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10">
-            <HeyGenStreamPlayer
+            <AvatarPlayer
               ref={avatarRef}
               interviewId={avatarInterviewId}
-              onReady={handleHeyGenReady}
+              onReady={handleAvatarReady}
               onError={() => setAvatarReady(true)}
             />
             {!avatarInterviewId && (
@@ -335,7 +335,7 @@ export default function InterviewPage() {
               </div>
             )}
           </div>
-          <p className="text-slate-500 dark:text-slate-400 text-[10px] text-center">AI interviewer · HeyGen avatar</p>
+          <p className="text-slate-500 dark:text-slate-400 text-[10px] text-center">AI interviewer · Avatar</p>
           <BehaviorCamera ref={cameraRef} compact />
           <p className="text-slate-400 dark:text-slate-600 text-[10px] text-center px-2 leading-relaxed">Your camera feed is analyzed locally for behavioral patterns</p>
         </div>
