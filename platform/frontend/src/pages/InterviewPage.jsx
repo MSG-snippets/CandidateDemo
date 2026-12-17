@@ -136,6 +136,8 @@ export default function InterviewPage() {
         localStorage.setItem(`plt_m3_session_${candidateId}`, sessionId)
       }
     }
+    // A finished interview releases its timer, so a later attempt starts with a full 30 minutes.
+    localStorage.removeItem(`plt_interview_start_${candidateId}`)
     setCompleted(true)
   }
 
@@ -149,6 +151,7 @@ export default function InterviewPage() {
     try {
       const data = await submitInterviewAnswer(sessionId, { answer: trimmed })
       if (data.completed) {
+        localStorage.removeItem(`plt_interview_start_${candidateId}`)
         setCompleted(true)
         setResult(data.result)
         setAvatarInterviewId(null)
