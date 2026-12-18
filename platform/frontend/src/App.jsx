@@ -26,7 +26,8 @@ export default function App() {
         <Route path="/coding" element={<CodingProblemsPage />} />
         <Route path="/coding/:problemId" element={<CodingEditorPage />} />
         <Route path="/report" element={<FinalReportPage />} />
-        <Route path="/hr" element={<HRDashboard />} />
+        <Route path="/tag" element={<HRDashboard />} />
+        <Route path="/hr" element={<Navigate to="/tag" replace />} />
         <Route path="/supply-demand" element={<SupplyDemandPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -13,21 +13,21 @@ export default function AppHeader() {
     <header className="sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 bg-white/90 dark:bg-black/30 backdrop-blur">
       <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/30 flex items-center justify-center">
-            <Brain className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+          <div className="w-9 h-9 rounded-xl bg-brand-gradient flex items-center justify-center shadow-sm">
+            <Brain className="w-5 h-5 text-white" />
           </div>
           <div>
-            <p className="text-slate-900 dark:text-slate-100 font-bold text-sm leading-none">HCL Eval Platform</p>
-            <p className="text-slate-500 text-xs">AI-powered candidate assessment</p>
+            <p className="text-slate-900 dark:text-slate-100 font-bold text-sm leading-none">HCLTech</p>
+            <p className="text-slate-500 text-xs">Candidate Evaluation Platform</p>
           </div>
         </Link>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <NavLink to="/hr" className={navClass} aria-label="HR Portal">
-            <ShieldCheck className="w-4 h-4" /> <span className="hidden sm:inline">HR Portal</span>
+          <NavLink to="/tag" className={navClass} aria-label="Talent Acquisition Gateway">
+            <ShieldCheck className="w-4 h-4" /> <span className="hidden sm:inline">Talent Acquisition Gateway</span>
           </NavLink>
-          <NavLink to="/supply-demand" className={navClass} aria-label="Supply vs Demand">
-            <BarChart3 className="w-4 h-4" /> <span className="hidden sm:inline">Supply vs Demand</span>
+          <NavLink to="/supply-demand" className={navClass} aria-label="Talent Pool Planner">
+            <BarChart3 className="w-4 h-4" /> <span className="hidden sm:inline">Talent Pool Planner</span>
           </NavLink>
         </div>
       </div>

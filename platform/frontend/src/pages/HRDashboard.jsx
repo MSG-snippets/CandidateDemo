@@ -38,7 +38,7 @@ function HRLogin({ onAuth }) {
           </div>
         </div>
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">HR Portal</h1>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">TAG</h1>
           <p className="text-slate-500 text-sm mt-1">Enter your HR password to continue</p>
         </div>
         <form onSubmit={submit} className="space-y-4">
@@ -638,7 +638,7 @@ export default function HRDashboard() {
           </button>
           <div className="w-px h-5 bg-slate-200 dark:bg-white/10" />
           <BarChart3 className="w-5 h-5 text-violet-600 dark:text-violet-400" />
-          <h1 className="text-slate-900 dark:text-slate-100 font-bold flex-1">HR Dashboard</h1>
+          <h1 className="text-slate-900 dark:text-slate-100 font-bold flex-1">TAG Dashboard</h1>
           <button onClick={handleDownloadAll} disabled={exportingAll || loading}
             className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-white text-sm font-medium px-3 py-2 rounded-xl transition cursor-pointer">
             {exportingAll ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
