@@ -63,3 +63,7 @@ credentials.json
 *.pfx
 id_rsa*
 *.kdbx
+
+# Avatar portraits: large binaries, kept out of git (copy them in locally)
+platform/frontend/public/avatars/*.png
+AI-Interviewer-Avatars-Animations-Kit/avatars/

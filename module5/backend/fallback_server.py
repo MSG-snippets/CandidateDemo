@@ -12,6 +12,12 @@ from urllib.parse import urlparse
 
 DB_PATH = Path(__file__).with_name('hcl_module5.db')
 
+# Keep in step with routers/jobs.py SUPPORTED_SKILLS.
+SUPPORTED_SKILLS = [
+    'Python', 'SQL', 'Java', 'JavaScript', 'C++',
+    'Data Structures', 'Algorithms', 'OOP', 'OS', 'Networks', 'Machine Learning',
+]
+
 
 def _generate_candidate_id() -> str:
     suffix = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
@@ -399,6 +405,46 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path.rstrip('/')
         if path == '':
             path = '/'
+
+        if path == '/jobs':
+            # Create a job posting (HR "Post Job"). Mirrors routers/jobs.py create_job.
+            body = self._read_json()
+            title = (body.get('title') or '').strip()
+            if not title:
+                self._send_json(400, {'detail': 'title is required'})
+                return
+            skills = [s for s in (body.get('required_skills') or []) if s in SUPPORTED_SKILLS]
+            try:
+                num_questions = int(body.get('num_questions') or 10)
+            except (TypeError, ValueError):
+                num_questions = 10
+            job = {
+                'id': uuid.uuid4().hex[:8].upper(),
+                'title': title,
+                'company': (body.get('company') or 'HCL Technologies').strip(),
+                'description': body.get('description') or '',
+                'required_skills': skills,
+                'difficulty': body.get('difficulty') or 'medium',
+                'num_questions': num_questions,
+                'is_active': True,
+                'created_at': datetime.utcnow().isoformat(),
+            }
+            with sqlite3.connect(DB_PATH) as con:
+                con.execute(
+                    """
+                    insert into m5_jobs (
+                      id, title, company, description, required_skills, difficulty, num_questions, is_active, created_at
+                    ) values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        job['id'], job['title'], job['company'], job['description'],
+                        json.dumps(job['required_skills']), job['difficulty'],
+                        job['num_questions'], 1, job['created_at'],
+                    ),
+                )
+                con.commit()
+            self._send_json(200, job)
+            return
 
         if path == '/module5/report':
             body = self._read_json()

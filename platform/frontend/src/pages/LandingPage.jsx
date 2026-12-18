@@ -197,7 +197,7 @@ export default function LandingPage() {
                 <Briefcase className="w-12 h-12 opacity-30" />
                 <p className="text-lg font-medium">No open positions right now</p>
                 <p className="text-sm">Check back soon, or ask HR to post a role.</p>
-                <Link to="/hr" className="mt-2 text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300 text-sm underline">Go to HR Portal →</Link>
+                <Link to="/tag" className="mt-2 text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300 text-sm underline">Go to TAG →</Link>
               </div>
             )}
             {!loading && jobs.length > 0 && (

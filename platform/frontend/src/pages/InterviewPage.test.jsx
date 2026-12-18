@@ -21,11 +21,8 @@ vi.mock('../api', () => ({
   }),
   submitInterviewAnswer: vi.fn(),
   finishInterviewEarly: vi.fn().mockResolvedValue({ percentage: 80 }),
-  createHeyGenSession: vi.fn().mockResolvedValue({
-    sdp_offer: 'v=0\r\no=- 0 0 IN IP4 0.0.0.0\r\n',
-    ice_servers: [],
-  }),
-  heyGenSpeak: vi.fn().mockResolvedValue({}),
+  createHeyGenSession: vi.fn(),
+  heyGenSpeak: vi.fn(),
 }))
 
 vi.mock('../components/BehaviorCamera', async () => {
@@ -33,11 +30,10 @@ vi.mock('../components/BehaviorCamera', async () => {
   return { default: forwardRef(() => null) }
 })
 
-vi.mock('../components/HeyGenStreamPlayer', () => ({
-  default: ({ sessionId }) => sessionId
-    ? Object.assign(document.createElement('div'), { setAttribute: () => {} }) && null
-    : null,
-}))
+vi.mock('../components/AvatarPlayer', async () => {
+  const { forwardRef } = await import('react')
+  return { default: forwardRef(() => null) }
+})
 
 // ── Test suite ────────────────────────────────────────────────────────────────
 
@@ -52,7 +48,7 @@ function renderPage() {
 // Import the component after all vi.mock calls so hoisting takes effect
 const { default: InterviewPage } = await import('./InterviewPage')
 
-describe('InterviewPage – HeyGen stream flow', () => {
+describe('InterviewPage – avatar flow', () => {
   beforeEach(() => {
     const store = {}
     vi.stubGlobal('localStorage', {
@@ -101,13 +97,29 @@ describe('InterviewPage – HeyGen stream flow', () => {
     })
   })
 
-  it('calls createHeyGenSession with the interview session_id', async () => {
-    const { createHeyGenSession } = await import('../api')
+  it('starts a fresh 30 minutes when the earlier attempt ran out, so the answer box stays available', async () => {
+    // An abandoned attempt that started 31 minutes ago.
+    localStorage.setItem('plt_interview_start_cand-1', String(Date.now() - 31 * 60 * 1000))
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: /start interview/i }))
 
     await waitFor(() => {
-      expect(createHeyGenSession).toHaveBeenCalledWith('sess-1')
+      expect(screen.getByText('What is a closure?')).toBeInTheDocument()
     })
+    expect(screen.getByRole('textbox')).toBeEnabled()
+    const restartedAt = Number(localStorage.getItem('plt_interview_start_cand-1'))
+    expect(Date.now() - restartedAt).toBeLessThan(5000)
+  })
+
+  it('does not call HeyGen APIs (the avatar runs locally)', async () => {
+    const { createHeyGenSession, heyGenSpeak } = await import('../api')
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /start interview/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText('What is a closure?')).toBeInTheDocument()
+    })
+    expect(createHeyGenSession).not.toHaveBeenCalled()
+    expect(heyGenSpeak).not.toHaveBeenCalled()
   })
 })

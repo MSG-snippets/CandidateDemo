@@ -1,0 +1,231 @@
+/* ==========================================================================
+   AI Interviewer Avatars & Animations Stylesheet
+   Includes:
+   - Natural eye-blinking crossfade (.avatar-open / .avatar-closed + .blinking)
+   - Breathing portrait frame (@keyframes breathe)
+   - Speaking concentric wave ripples (.wave-ring + @keyframes speakPulse)
+   - Speaking 5-bar audio equalizer (.eq-bars + @keyframes eqBounce)
+   - Listening rotating dashed halo (.listen-halo + @keyframes spinHalo / listenGlow)
+   - Mouth syllable lip-sync overlay canvas (.lip-sync-canvas)
+   ========================================================================== */
+
+.avatars-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px;
+}
+
+.avatar-card {
+  background: var(--bg-inset, #141a2e);
+  border: 1.5px solid var(--border-color, rgba(139, 92, 246, 0.3));
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-primary, #f4f6fb);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease;
+}
+
+.avatar-card.inactive-track {
+  opacity: 0.45;
+  filter: grayscale(28%);
+}
+
+.avatar-card.active-speaker {
+  opacity: 1;
+  filter: none;
+  border-color: var(--accent-cyan, #00f0ff);
+  box-shadow: 0 0 24px rgba(0, 240, 255, 0.24);
+}
+
+.emblem-chip {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg-card, #1f263d);
+  border: 1px solid var(--border-color, rgba(139, 92, 246, 0.3));
+}
+
+.avatar-stage {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  display: grid;
+  place-items: center;
+}
+
+.avatar-frame {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid var(--accent-primary, #8b5cf6);
+  z-index: 2;
+  animation: breathe 4.8s ease-in-out infinite;
+}
+
+.avatar-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 15%;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Eye-Blinking State: closed-eyes layer sits above open-eyes layer and flashes in during blink */
+.avatar-closed {
+  opacity: 0;
+  transition: opacity 0.04s linear;
+}
+
+.avatar-card.blinking .avatar-closed {
+  opacity: 1;
+}
+
+/* Canvas Mouth Lip-Sync Overlay */
+.lip-sync-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Speaking Wave Rings (3 staggered expanding ripples) */
+.wave-ring {
+  position: absolute;
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-cyan, #00f0ff);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.avatar-card.speaking .wave-ring {
+  animation: speakPulse 1.8s ease-out infinite;
+}
+
+.avatar-card.speaking .wave-2 {
+  animation-delay: 0.55s;
+}
+
+.avatar-card.speaking .wave-3 {
+  animation-delay: 1.1s;
+}
+
+/* Listening Rotating Dashed Halo */
+.listen-halo {
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  border: 2px dashed var(--accent-secondary, #ec4899);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.avatar-card.listening .listen-halo {
+  opacity: 0.92;
+  animation: spinHalo 7s linear infinite, listenGlow 1.6s ease-in-out infinite;
+}
+
+/* Status Badge & Equalizer Bars */
+.avatar-info {
+  width: 100%;
+  text-align: center;
+}
+
+.avatar-title-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.state-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--bg-card, #1f263d);
+  color: var(--text-muted, #9ca7c7);
+}
+
+.avatar-card.speaking .state-badge {
+  background: var(--accent-cyan, #00f0ff);
+  color: #07131a;
+}
+
+.avatar-card.listening .state-badge {
+  background: var(--accent-secondary, #ec4899);
+  color: #ffffff;
+}
+
+.eq-bars {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 4px;
+  height: 16px;
+  margin-top: 6px;
+}
+
+.eq-bars span {
+  width: 4px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--accent-cyan, #00f0ff);
+  opacity: 0.35;
+}
+
+.avatar-card.speaking .eq-bars span {
+  opacity: 1;
+  animation: eqBounce 0.65s ease-in-out infinite alternate;
+}
+
+.avatar-card.speaking .eq-bars span:nth-child(2) { animation-delay: 0.12s; }
+.avatar-card.speaking .eq-bars span:nth-child(3) { animation-delay: 0.25s; }
+.avatar-card.speaking .eq-bars span:nth-child(4) { animation-delay: 0.15s; }
+.avatar-card.speaking .eq-bars span:nth-child(5) { animation-delay: 0.3s; }
+
+/* Keyframe Animations */
+@keyframes breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.016); }
+}
+
+@keyframes speakPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+}
+
+@keyframes spinHalo {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes listenGlow {
+  0%, 100% { box-shadow: 0 0 10px rgba(236, 72, 153, 0.35); }
+  50% { box-shadow: 0 0 22px rgba(236, 72, 153, 0.68); }
+}
+
+@keyframes eqBounce {
+  from { height: 4px; }
+  to { height: 16px; }
+}
